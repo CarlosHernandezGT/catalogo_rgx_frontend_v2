@@ -3,6 +3,7 @@ import { useState } from 'react'
 const VACIO = {
   nombre: '',
   material: '',
+  dimensiones:'',
   descripcion: '',
   precio: '',
   descuento: 0,
@@ -16,6 +17,7 @@ function desdeProducto(p) {
   return {
     nombre: p.nombre,
     material: p.material ?? '',
+    dimensiones: p.dimensiones ?? '',
     descripcion: p.descripcion ?? '',
     precio: p.precio,
     descuento: p.descuento,
@@ -45,6 +47,7 @@ export default function FormProducto({ producto, categorias, siguienteOrden, alG
     alGuardar({
       nombre: f.nombre,
       material: f.material,
+      dimensiones: f.dimensiones,
       descripcion: f.descripcion,
       precio: Number(f.precio),
       descuento: Number(f.descuento || 0),
@@ -74,6 +77,14 @@ export default function FormProducto({ producto, categorias, siguienteOrden, alG
             Orden
             <input type="number" value={f.orden} onChange={poner('orden')} />
           </label>
+          <label>
+          Medidas
+          <input
+            value={f.dimensiones}
+            onChange={poner('dimensiones')}
+            placeholder="10cm alto, 5cm ancho, 6cm profundo"
+          />
+        </label>
         </div>
 
         <label>

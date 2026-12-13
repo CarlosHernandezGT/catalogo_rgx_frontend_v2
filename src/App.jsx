@@ -121,6 +121,7 @@ export default function App() {
             <div className="info">
               <h2>{p.nombre}</h2>
               {p.material && <p>Material: {p.material}</p>}
+              {p.dimensiones && <p>Medidas: {p.dimensiones}</p>}
               {p.categorias?.length > 0 && <p>Categoría: {p.categorias.join(', ')}</p>}
               <p className="descripcion">{p.descripcion}</p>
               {p.descuento > 0 ? (
