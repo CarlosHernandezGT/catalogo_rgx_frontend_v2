@@ -5,12 +5,26 @@ import Galeria from './Galeria.jsx'
 import { API_URL, WHATSAPP, INSTAGRAM, NEGOCIO } from './config.js'
 
 function linkWhatsApp(p) {
-  const mensaje = `Hola, me interesa este producto: ${p.nombre} (Q${p.precio_final})`
+  const mensaje = [
+    'Hola, me interesa este producto:',
+    '', // Línea en blanco
+    `Producto: *${p.nombre}*`,
+    `Precio: Q${p.precio_final}`,
+    '',
+  ].join('\n')
+
   return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(mensaje)}`
 }
 
 function pedirPorInstagram(p) {
-  const mensaje = `Hola, me interesa: ${p.nombre} (Q${p.precio_final})`
+  const mensaje = [
+    'Hola, me interesa este producto:',
+    '',
+    `Producto: ${p.nombre}`,
+    `Precio: Q${p.precio_final}`,
+    '',
+  ].join('\n')
+
   navigator.clipboard.writeText(mensaje).catch(() => {})
   window.open(`https://ig.me/m/${INSTAGRAM}`, '_blank')
 }
