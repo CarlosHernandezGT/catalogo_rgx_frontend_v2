@@ -46,10 +46,10 @@ export default function TrabajosAdmin({ avisar, manejarError }) {
         <div className="adm-lista">
           {trabajos.map((t) => (
             <article key={t.id} className={t.visible ? 'adm-item' : 'adm-item agotado'}>
-              <img src={t.foto} alt="" />
+              <img src={t.fotos?.[0] ?? t.foto} alt="" />
               <div className="adm-datos">
                 <h3>{t.titulo}</h3>
-                <p className="adm-meta">{t.visible ? 'Visible' : 'Oculto'} · orden {t.orden}{t.descripcion ? ` · ${t.descripcion}` : ''}</p>
+                <p className="adm-meta">{t.visible ? 'Visible' : 'Oculto'} · orden {t.orden} · {(t.fotos?.length || 1)} foto{(t.fotos?.length || 1) > 1 ? 's' : ''}{t.descripcion ? ` · ${t.descripcion}` : ''}</p>
               </div>
               <div className="adm-botones">
                 <button className="adm-btn" onClick={() => accion(() => api(`/trabajos/${t.id}`, { metodo: 'PUT', cuerpo: { ...t, visible: !t.visible } }))}>
@@ -89,7 +89,9 @@ export default function TrabajosAdmin({ avisar, manejarError }) {
 
 function FormTrabajo({ trabajo, siguienteOrden, alCerrar, alGuardar, manejarError }) {
   const [f, setF] = useState(
-    trabajo ?? { titulo: '', descripcion: '', foto: '', visible: true, orden: siguienteOrden }
+    trabajo
+      ? { ...trabajo, fotos: trabajo.fotos?.length ? trabajo.fotos : trabajo.foto ? [trabajo.foto] : [] }
+      : { titulo: '', descripcion: '', fotos: [], visible: true, orden: siguienteOrden }
   )
   const [subiendo, setSubiendo] = useState(false)
   const [error, setError] = useState('')
@@ -103,7 +105,7 @@ function FormTrabajo({ trabajo, siguienteOrden, alCerrar, alGuardar, manejarErro
   function enviar(e) {
     e.preventDefault()
     if (subiendo) return
-    if (!f.foto) return setError('Sube una foto')
+    if (!f.fotos.length) return setError('Sube al menos una foto')
     alGuardar({ ...f, orden: Number(f.orden || 0) })
   }
 
@@ -120,12 +122,12 @@ function FormTrabajo({ trabajo, siguienteOrden, alCerrar, alGuardar, manejarErro
           <textarea rows={2} value={f.descripcion ?? ''} onChange={(e) => setF({ ...f, descripcion: e.target.value })} maxLength={500} />
         </label>
         <GestorFotos
-          fotos={f.foto ? [f.foto] : []}
-          cambiar={(fotos) => setF((prev) => ({ ...prev, foto: fotos[0] ?? '' }))}
+          fotos={f.fotos}
+          cambiar={(fotos) => setF((prev) => ({ ...prev, fotos }))}
           alSubiendo={setSubiendo}
           manejarError={manejarError}
-          max={1}
-          titulo="Foto"
+          max={3}
+          titulo="Fotos · la primera es la portada"
         />
         <div className="adm-fila">
           <label>
@@ -140,7 +142,7 @@ function FormTrabajo({ trabajo, siguienteOrden, alCerrar, alGuardar, manejarErro
         {error && <p className="adm-error">{error}</p>}
         <div className="adm-acciones">
           <button type="button" className="adm-btn" onClick={alCerrar}>Cancelar</button>
-          <button className="adm-btn primario" disabled={subiendo}>{subiendo ? 'Subiendo foto…' : 'Guardar'}</button>
+          <button className="adm-btn primario" disabled={subiendo}>{subiendo ? 'Subiendo fotos…' : 'Guardar'}</button>
         </div>
       </form>
     </div>
