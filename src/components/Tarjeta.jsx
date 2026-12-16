@@ -9,10 +9,11 @@ import {
   fechaCorta,
 } from '../lib/formato.js'
 import { registrar } from '../lib/estadisticas.js'
+import { partesDe } from '../lib/colores.js'
 import { IcoMas, IcoCheck, IcoWhatsApp } from './Iconos.jsx'
 
 // Si el producto pide color o un texto, el cliente debe elegirlos en el detalle
-export const necesitaOpciones = (p) => Boolean(p.personalizable || p.colores?.length)
+export const necesitaOpciones = (p) => Boolean(p.personalizable || partesDe(p).length)
 
 export function Precio({ p, grande = false }) {
   return (
@@ -96,7 +97,7 @@ export default function Tarjeta({ p, paleta, enLista, alAgregar }) {
             {opciones ? (
               // Con color o texto, primero se elige en el detalle
               <a className="btn btn-primario" href={href}>
-                {p.personalizable ? 'Personalizar' : 'Elegir color'}
+                {p.personalizable ? 'Personalizar' : partesDe(p).length > 1 ? 'Elegir colores' : 'Elegir color'}
               </a>
             ) : (
               <>

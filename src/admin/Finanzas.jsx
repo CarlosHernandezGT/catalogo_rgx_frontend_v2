@@ -156,6 +156,7 @@ function Resumen({ desde, hasta, version, manejarError }) {
           {r.mas_vendidos.length === 0 ? (
             <p className="adm-vacio">Sin ventas en este periodo.</p>
           ) : (
+            <div className="adm-tabla-envoltura">
             <table className="adm-tabla">
               <thead>
                 <tr><th>Producto</th><th>Piezas</th><th>Vendido</th></tr>
@@ -176,6 +177,7 @@ function Resumen({ desde, hasta, version, manejarError }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
 

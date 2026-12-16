@@ -3,6 +3,7 @@ import { API_URL, NEGOCIO } from '../config.js'
 import { linkWhatsApp, MENSAJE_PERSONALIZADO } from '../lib/formato.js'
 import { componerMedidas, MEDIDAS_VACIAS } from '../lib/medidas.js'
 import CasillasMedidas from './CasillasMedidas.jsx'
+import { registrar, tomarOrigenPedido } from '../lib/estadisticas.js'
 import { IcoCerrar, IcoWhatsApp, IcoCheck } from './Iconos.jsx'
 
 const MAX_FOTOS = 3
@@ -20,6 +21,11 @@ export default function FormPedido({ alCerrar }) {
   // Vista previa de las fotos elegidas (se liberan al cambiar la lista o cerrar)
   const vistas = useMemo(() => fotos.map((a) => URL.createObjectURL(a)), [fotos])
   useEffect(() => () => vistas.forEach((u) => URL.revokeObjectURL(u)), [vistas])
+
+  useEffect(() => {
+    const desde = tomarOrigenPedido()
+    if (desde) registrar('pedido_abrir', 0, desde)
+  }, [])
 
   useEffect(() => {
     const titulo = document.title
@@ -64,6 +70,7 @@ export default function FormPedido({ alCerrar }) {
       const json = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(json.error || 'No se pudo enviar')
       setEstado('enviado')
+      registrar('pedido_enviar')
     } catch (err) {
       setEstado('editando')
       setError(
@@ -97,7 +104,7 @@ export default function FormPedido({ alCerrar }) {
             <h2>¡Recibimos tu solicitud!</h2>
             <p>Te escribiremos al {f.contacto} con la cotización. Si es urgente, mándanos un mensaje por WhatsApp.</p>
             <div className="vacio-botones">
-              <a className="btn btn-wa" href={linkWhatsApp(textoWa)} target="_blank" rel="noreferrer">
+              <a className="btn btn-wa" href={linkWhatsApp(textoWa)} target="_blank" rel="noreferrer" onClick={() => registrar('wa_general', 0, 'después de enviar el pedido')}>
                 <IcoWhatsApp /> Escribir por WhatsApp
               </a>
               <button className="btn btn-contorno" onClick={alCerrar}>Volver al catálogo</button>
@@ -179,7 +186,13 @@ export default function FormPedido({ alCerrar }) {
             <button className="btn btn-primario btn-grande" disabled={estado === 'enviando'}>
               {estado === 'enviando' ? 'Enviando…' : 'Enviar solicitud'}
             </button>
-            <a className="btn-texto centro" href={linkWhatsApp(textoWa)} target="_blank" rel="noreferrer">
+            <a
+              className="btn-texto centro"
+              href={linkWhatsApp(textoWa)}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => registrar('wa_general', 0, 'formulario de pedido')}
+            >
               Prefiero escribir por WhatsApp
             </a>
           </form>

@@ -13,7 +13,7 @@ import Detalle from './components/Detalle.jsx'
 import Cotizacion from './components/Cotizacion.jsx'
 import FormPedido from './components/FormPedido.jsx'
 import Trabajos from './components/Trabajos.jsx'
-import { registrar } from './lib/estadisticas.js'
+import { registrar, registrarVisita, marcarOrigenPedido } from './lib/estadisticas.js'
 import { crearPaleta } from './lib/paleta.js'
 import { IcoBuscar, IcoLista, IcoCerrar, IcoWhatsApp, IcoInstagram } from './components/Iconos.jsx'
 
@@ -70,7 +70,7 @@ export default function App({ hash }) {
     }
   }, [intento])
 
-  useEffect(() => registrar('visita'), [])
+  useEffect(() => registrarVisita(), [])
 
   // Material + nombre del color -> código para pintar las muestras
   const paleta = useMemo(() => crearPaleta(config), [config])
@@ -97,6 +97,19 @@ export default function App({ hash }) {
       .sort((a, b) => Number(b.p.disponible) - Number(a.p.disponible) || orden.fn(a.p, b.p) || a.i - b.i)
       .map(({ p }) => p)
   }, [productos, filtros])
+
+  const buscados = useRef(new Set())
+  useEffect(() => {
+    const termino = normalizar(filtros.q.trim())
+    if (termino.length < 3 || estado !== 'listo') return
+    const t = setTimeout(() => {
+      const clave = `${termino}|${visibles.length === 0}`
+      if (buscados.current.has(clave)) return
+      buscados.current.add(clave)
+      registrar(visibles.length ? 'busqueda' : 'busqueda_vacia', 0, termino)
+    }, 1500)
+    return () => clearTimeout(t)
+  }, [filtros.q, visibles.length, estado])
 
   const hayOfertas = productos.some((p) => p.precio_final < p.precio && p.disponible)
 
@@ -187,7 +200,11 @@ export default function App({ hash }) {
 
       {config.aviso && (
         <div className="aviso-barra" role="note">
-          {config.aviso.enlace ? <a href={config.aviso.enlace}>{config.aviso.texto}</a> : <span>{config.aviso.texto}</span>}
+          {config.aviso.enlace ? (
+            <a href={config.aviso.enlace} onClick={() => registrar('aviso')}>{config.aviso.texto}</a>
+          ) : (
+            <span>{config.aviso.texto}</span>
+          )}
         </div>
       )}
 
@@ -232,7 +249,7 @@ export default function App({ hash }) {
         <p className="hero-sub">{HERO.subtitulo}</p>
         <div className="hero-botones">
           <a href="#catalogo" className="btn btn-primario btn-grande">Ver catálogo</a>
-          <a href="#/pedido" className="btn btn-contorno btn-grande">
+          <a href="#/pedido" className="btn btn-contorno btn-grande" onClick={() => marcarOrigenPedido('portada')}>
             Pedido personalizado
           </a>
         </div>
@@ -260,7 +277,10 @@ export default function App({ hash }) {
                   key={c}
                   className={c === filtros.cat ? 'chip activo' : 'chip'}
                   aria-pressed={c === filtros.cat}
-                  onClick={() => poner({ cat: c })}
+                  onClick={() => {
+                    poner({ cat: c })
+                    if (c !== 'TODOS' && c !== filtros.cat) registrar('filtro', 0, c)
+                  }}
                 >
                   {c === 'TODOS' ? 'Todos' : c}
                 </button>
@@ -269,7 +289,10 @@ export default function App({ hash }) {
                 <button
                   className={filtros.ofertas ? 'chip chip-oferta activo' : 'chip chip-oferta'}
                   aria-pressed={filtros.ofertas}
-                  onClick={() => poner({ ofertas: !filtros.ofertas })}
+                  onClick={() => {
+                    if (!filtros.ofertas) registrar('filtro', 0, '% Ofertas')
+                    poner({ ofertas: !filtros.ofertas })
+                  }}
                 >
                   % Ofertas
                 </button>
@@ -320,7 +343,7 @@ export default function App({ hash }) {
             <p>¿Buscas algo específico? Lo podemos imprimir a pedido.</p>
             <div className="vacio-botones">
               <button className="btn btn-contorno" onClick={limpiar}>Ver todo el catálogo</button>
-              <a className="btn btn-primario" href="#/pedido">Pedir a medida</a>
+              <a className="btn btn-primario" href="#/pedido" onClick={() => marcarOrigenPedido('búsqueda sin resultados')}>Pedir a medida</a>
             </div>
           </div>
         )}
@@ -358,8 +381,16 @@ export default function App({ hash }) {
             <p>Mándanos una foto, un boceto o las medidas, y te cotizamos una pieza hecha a tu medida.</p>
           </div>
           <div className="banda-botones">
-            <a href="#/pedido" className="btn btn-primario btn-grande">Cotizar mi idea</a>
-            <a href={linkWhatsApp(MENSAJE_PERSONALIZADO)} target="_blank" rel="noreferrer" className="btn btn-wa btn-grande">
+            <a href="#/pedido" className="btn btn-primario btn-grande" onClick={() => marcarOrigenPedido('sección ¿Tienes una idea?')}>
+              Cotizar mi idea
+            </a>
+            <a
+              href={linkWhatsApp(MENSAJE_PERSONALIZADO)}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-wa btn-grande"
+              onClick={() => registrar('wa_general', 0, 'sección ¿Tienes una idea?')}
+            >
               <IcoWhatsApp /> WhatsApp
             </a>
           </div>
@@ -390,7 +421,9 @@ export default function App({ hash }) {
             </div>
           </div>
           <div className="pie-redes">
-            <a href={linkWhatsApp('Hola, tengo una consulta.')} target="_blank" rel="noreferrer"><IcoWhatsApp /> WhatsApp</a>
+            <a href={linkWhatsApp('Hola, tengo una consulta.')} target="_blank" rel="noreferrer" onClick={() => registrar('wa_general', 0, 'pie de página')}>
+              <IcoWhatsApp /> WhatsApp
+            </a>
             <a href={perfilInstagram()} target="_blank" rel="noreferrer"><IcoInstagram /> @{INSTAGRAM}</a>
           </div>
         </div>
@@ -398,7 +431,14 @@ export default function App({ hash }) {
       </footer>
 
       {/* ---------- Flotantes ---------- */}
-      <a className="fab-wa" href={linkWhatsApp('Hola, tengo una consulta.')} target="_blank" rel="noreferrer" aria-label="Escríbenos por WhatsApp">
+      <a
+        className="fab-wa"
+        href={linkWhatsApp('Hola, tengo una consulta.')}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Escríbenos por WhatsApp"
+        onClick={() => registrar('wa_general', 0, 'botón flotante')}
+      >
         <IcoWhatsApp width={28} height={28} />
       </a>
 

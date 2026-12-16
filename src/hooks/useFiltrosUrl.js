@@ -15,7 +15,9 @@ function leer() {
 }
 
 function escribir(f) {
-  const s = new URLSearchParams()
+  // Se conservan los parámetros que no son de filtros (ej. ?ref=qr-bazar)
+  const s = new URLSearchParams(window.location.search)
+  ;['q', 'cat', 'orden', 'ofertas'].forEach((k) => s.delete(k))
   if (f.q) s.set('q', f.q)
   if (f.cat !== DEFAULT.cat) s.set('cat', f.cat)
   if (f.orden !== DEFAULT.orden) s.set('orden', f.orden)

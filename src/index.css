@@ -508,7 +508,9 @@ h1, h2, h3 { font-family: var(--fuente-titulo); line-height: 1.15; letter-spacin
   .tarjeta-acciones .btn { min-height: 40px; font-size: 0.85rem; padding: 0.4rem 0.6rem; }
   .tarjeta-acciones .btn-icono { width: 40px; }
   .insignias { top: 8px; left: 8px; }
-  .controles { flex-direction: column; align-items: stretch; }
+  /* nowrap: con wrap, las columnas toman el ancho de su contenido y se salen de la pantalla */
+  .controles { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  .controles > * { min-width: 0; }
   .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -1rem; padding: 0 1rem 4px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
   .chip { flex: none; }
@@ -648,3 +650,4 @@ textarea.campo { resize: vertical; min-height: 100px; }
   .banda-botones { width: 100%; }
   .banda-botones .btn { flex: 1; }
 }
+.opcion, .detalle-info fieldset { min-width: 0; }

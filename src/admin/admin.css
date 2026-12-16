@@ -369,3 +369,35 @@
 }
 .adm-tabla-gastos th:nth-child(2), .adm-tabla-gastos td:nth-child(2), .adm-tabla-gastos th:nth-child(3), .adm-tabla-gastos td:nth-child(3) { text-align: left; white-space: normal; }
 .adm-barras-h + .adm-subtitulo { margin-top: 1.6rem; }
+
+/* Partes de color del producto */
+.adm-partes { display: flex; flex-direction: column; gap: 0.6rem; }
+.adm-parte { background: var(--superficie-2); border: 1px solid var(--linea); border-radius: 10px; padding: 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.adm-parte-cabeza { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.adm-parte-cabeza input { flex: 1; min-width: 160px; }
+.adm-parte-cabeza b { flex: 1; font-size: 0.9rem; }
+.adm-barra-h-fondo.azul span { background: var(--acento); }
+.adm-clics { margin-top: 0.4rem; }
+
+/* Pantallas muy angostas (celulares pequeños, 320–380 px) */
+.adm-dos-columnas > * { min-width: 0; }
+@media (max-width: 420px) {
+  .adm { padding: 0.8rem 0.6rem 2.5rem; }
+  .adm-panel { padding: 0.8rem; border-radius: var(--r); }
+  .adm-cabecera h1 { font-size: 1.25rem; }
+  .adm-stats { grid-template-columns: 1fr 1fr; }
+  .adm-stat b { font-size: 1.2rem; }
+  .adm-stats-dinero .adm-stat b { font-size: 1.1rem; }
+  .adm-tabla { font-size: 0.82rem; }
+  .adm-tabla th, .adm-tabla td { padding: 0.45rem 0.35rem; }
+  .adm-modal { padding: 1rem; }
+  .adm-fila.cuatro { grid-template-columns: 1fr; }
+  .adm-renglon, .adm-renglon.especial { grid-template-columns: 1fr 1fr; }
+}
+/* Los fieldset no se encogen por defecto (min-width: min-content); así no se salen en celular */
+.adm fieldset { min-width: 0; }
+.adm-select-auto { max-width: 100%; }
+@media (max-width: 560px) {
+  .adm-parte-cabeza input { flex-basis: 100%; min-width: 0; }
+  .adm-select-auto { width: 100% !important; }
+}

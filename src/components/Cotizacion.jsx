@@ -55,7 +55,7 @@ export default function Cotizacion({ abierta, items, cambiar, quitar, vaciar, al
                     <p className="cajon-item-nombre">{p.nombre}</p>
                     {(color || texto) && (
                       <p className="cajon-item-opciones">
-                        {color && <span>Color: {color}</span>}
+                        {color && <span>{color.includes(': ') ? color : `Color: ${color}`}</span>}
                         {texto && <span>“{texto}”</span>}
                       </p>
                     )}

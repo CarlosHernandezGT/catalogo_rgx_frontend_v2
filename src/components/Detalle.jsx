@@ -11,6 +11,7 @@ import {
   precioUnitario,
 } from '../lib/formato.js'
 import { registrar } from '../lib/estadisticas.js'
+import { partesDe, textoColores } from '../lib/colores.js'
 import { IcoCerrar, IcoWhatsApp, IcoInstagram, IcoCompartir, IcoMas, IcoMenos, IcoCheck } from './Iconos.jsx'
 import { NEGOCIO } from '../config.js'
 
@@ -18,16 +19,18 @@ const MAX_TEXTO = 40
 
 export default function Detalle({ p, paleta, relacionados, enLista, alAgregar, alCerrar, avisar }) {
   const [cantidad, setCantidad] = useState(1)
-  const [color, setColor] = useState('')
+  const [eleccion, setEleccion] = useState({}) // { Esfera: 'Rojo', Letras: 'Blanco' }
   const [texto, setTexto] = useState('')
   const [faltan, setFaltan] = useState(false)
   const panel = useRef(null)
   const campoTexto = useRef(null)
 
-  const pideColor = p.colores?.length > 0
+  const partes = partesDe(p)
+  const faltaParte = partes.find((pt) => !eleccion[pt.parte])
+  const color = textoColores(partes, eleccion)
   const pideTexto = Boolean(p.personalizable)
   const opciones = { color, texto: texto.trim() }
-  const completo = (!pideColor || color) && (!pideTexto || texto.trim())
+  const completo = !faltaParte && (!pideTexto || texto.trim())
 
   // Título de la pestaña, bloqueo de scroll, Esc para cerrar y foco al abrir
   useEffect(() => {
@@ -46,13 +49,14 @@ export default function Detalle({ p, paleta, relacionados, enLista, alAgregar, a
 
   useEffect(() => {
     setCantidad(1)
-    setColor(p.colores?.length === 1 ? p.colores[0] : '')
+    // Si una parte tiene un solo color posible, queda elegido
+    setEleccion(Object.fromEntries(partesDe(p).filter((pt) => pt.colores.length === 1).map((pt) => [pt.parte, pt.colores[0]])))
     setTexto('')
     setFaltan(false)
     panel.current?.parentElement?.scrollTo({ top: 0 })
     registrar('vista', p.id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.id, p.colores?.join('|')])
+  }, [p.id, JSON.stringify(p.colores_partes ?? p.colores)])
 
   // Antes de pedir: si falta el color o el texto, se marca y no se continúa
   function validar(e) {
@@ -60,7 +64,11 @@ export default function Detalle({ p, paleta, relacionados, enLista, alAgregar, a
     e?.preventDefault()
     setFaltan(true)
     if (pideTexto && !texto.trim()) campoTexto.current?.focus()
-    avisar(pideColor && !color ? 'Elige un color primero' : `Escribe ${(p.texto_etiqueta || 'el texto').toLowerCase()} primero`)
+    avisar(
+      faltaParte
+        ? partes.length > 1 ? `Elige el color de: ${faltaParte.parte}` : 'Elige un color primero'
+        : `Escribe ${(p.texto_etiqueta || 'el texto').toLowerCase()} primero`
+    )
     return false
   }
 
@@ -69,10 +77,12 @@ export default function Detalle({ p, paleta, relacionados, enLista, alAgregar, a
     try {
       if (navigator.share) {
         await navigator.share({ title: p.nombre, text: `${p.nombre} - ${NEGOCIO}`, url })
+        registrar('compartir', p.id)
         return
       }
       await navigator.clipboard.writeText(url)
       avisar('Enlace copiado')
+      registrar('compartir', p.id)
     } catch {
       /* el usuario canceló */
     }
@@ -141,31 +151,36 @@ export default function Detalle({ p, paleta, relacionados, enLista, alAgregar, a
 
             {p.disponible ? (
               <>
-                {pideColor && (
-                  <fieldset className={faltan && !color ? 'opcion falta' : 'opcion'}>
-                    <legend>
-                      Color{color && <span className="opcion-valor">: {color}</span>}
-                    </legend>
-                    <div className="colores">
-                      {p.colores.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          className={c === color ? 'color activo' : 'color'}
-                          onClick={() => setColor(c)}
-                          aria-pressed={c === color}
-                          aria-label={c}
-                          title={c}
-                        >
-                          <span className="color-muestra" style={{ background: paleta.hex(p.material, c) }}>
-                            {c === color && <IcoCheck width={16} height={16} />}
-                          </span>
-                          <span className="color-nombre">{c}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
-                )}
+                {partes.map((pt) => {
+                  const elegido = eleccion[pt.parte]
+                  const titulo = partes.length > 1 ? `Color de ${pt.parte.toLowerCase()}` : 'Color'
+                  return (
+                    <fieldset key={pt.parte} className={faltan && !elegido ? 'opcion falta' : 'opcion'}>
+                      <legend>
+                        {titulo}
+                        {elegido && <span className="opcion-valor">: {elegido}</span>}
+                      </legend>
+                      <div className="colores">
+                        {pt.colores.map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            className={c === elegido ? 'color activo' : 'color'}
+                            onClick={() => setEleccion((prev) => ({ ...prev, [pt.parte]: c }))}
+                            aria-pressed={c === elegido}
+                            aria-label={`${titulo}: ${c}`}
+                            title={c}
+                          >
+                            <span className="color-muestra" style={{ background: paleta.hex(p.material, c) }}>
+                              {c === elegido && <IcoCheck width={16} height={16} />}
+                            </span>
+                            <span className="color-nombre">{c}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </fieldset>
+                  )
+                })}
 
                 {pideTexto && (
                   <label className={faltan && !texto.trim() ? 'opcion falta' : 'opcion'}>

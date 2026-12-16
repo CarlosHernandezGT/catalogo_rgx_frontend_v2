@@ -3,12 +3,13 @@ import GestorFotos from './GestorFotos.jsx'
 import CasillasMedidas from '../components/CasillasMedidas.jsx'
 import { componerMedidas, parsearMedidas, MEDIDAS_VACIAS } from '../lib/medidas.js'
 import { finDelDia, aFechaInput } from './fechas.js'
+import { partesDe } from '../lib/colores.js'
 
 const VACIO = {
   nombre: '',
   material: '',
   medidas: { ...MEDIDAS_VACIAS, anterior: '' },
-  colores: [],
+  colores_partes: [],
   personalizable: false,
   texto_etiqueta: '',
   descuento_hasta: '',
@@ -29,7 +30,7 @@ function desdeProducto(p) {
     nombre: p.nombre,
     material: p.material ?? '',
     medidas: parsearMedidas(p.dimensiones),
-    colores: p.colores ?? [],
+    colores_partes: partesDe(p).map((pt) => ({ parte: pt.parte, colores: [...pt.colores] })),
     personalizable: Boolean(p.personalizable),
     texto_etiqueta: p.texto_etiqueta ?? '',
     descuento_hasta: aFechaInput(p.descuento_hasta),
@@ -75,7 +76,7 @@ export default function FormProducto({ producto, copiaDe, manejarError, material
       ...prev,
       material: nombre,
       // Al cambiar de material se quitan los colores que ese material no tiene
-      colores: prev.colores.filter((c) => disponibles.has(c)),
+      colores_partes: prev.colores_partes.map((pt) => ({ ...pt, colores: pt.colores.filter((c) => disponibles.has(c)) })),
     }))
   }
   const precioFinal = Math.max(
@@ -99,7 +100,12 @@ export default function FormProducto({ producto, copiaDe, manejarError, material
       material: materialElegido?.nombre ?? f.material,
       // Si no llenaste ninguna casilla, se conserva la medida escrita antes (formato anterior)
       dimensiones: componerMedidas(f.medidas) || f.medidas.anterior || '',
-      colores: materialElegido ? f.colores.filter((n) => colores.some((c) => c.nombre === n)) : f.colores,
+      colores_partes: f.colores_partes
+        .map((pt) => ({
+          parte: pt.parte.trim() || 'Color',
+          colores: materialElegido ? pt.colores.filter((n) => colores.some((c) => c.nombre === n)) : pt.colores,
+        }))
+        .filter((pt) => pt.colores.length),
       personalizable: f.personalizable,
       texto_etiqueta: f.texto_etiqueta,
       descuento_hasta: hayDescuento ? finDelDia(f.descuento_hasta) : null,
@@ -226,7 +232,7 @@ export default function FormProducto({ producto, copiaDe, manejarError, material
         />
 
         <fieldset>
-          <legend>Colores disponibles{materialElegido ? ` en ${materialElegido.nombre}` : ''}</legend>
+          <legend>Colores{materialElegido ? ` (${materialElegido.nombre})` : ''}</legend>
           {!f.material.trim() ? (
             <p className="adm-ayuda">Elige primero el material para ver sus colores.</p>
           ) : materialFueraDeLista ? (
@@ -234,36 +240,16 @@ export default function FormProducto({ producto, copiaDe, manejarError, material
           ) : colores.length === 0 ? (
             <p className="adm-ayuda">{materialElegido.nombre} no tiene colores cargados. Agrégalos en Ajustes &gt; Materiales.</p>
           ) : (
-            <>
-              <div className="adm-checks">
-                {colores.map((c) => (
-                  <label key={c.nombre} className="adm-check">
-                    <input
-                      type="checkbox"
-                      checked={f.colores.includes(c.nombre)}
-                      onChange={() =>
-                        setF((prev) => ({
-                          ...prev,
-                          colores: prev.colores.includes(c.nombre)
-                            ? prev.colores.filter((x) => x !== c.nombre)
-                            : [...prev.colores, c.nombre],
-                        }))
-                      }
-                    />
-                    <span className="adm-muestra" style={{ background: c.hex }} />
-                    {c.nombre}
-                  </label>
-                ))}
-              </div>
-              <p className="adm-ayuda">
-                {f.colores.length ? 'El cliente deberá elegir uno antes de pedir.' : 'Sin colores marcados, el cliente no elige color.'}
-              </p>
-            </>
+            <EditorPartes
+              partes={f.colores_partes}
+              colores={colores}
+              cambiar={(colores_partes) => setF((prev) => ({ ...prev, colores_partes }))}
+            />
           )}
-          {materialElegido && f.colores.some((n) => !colores.find((c) => c.nombre === n)) && (
+          {materialElegido && f.colores_partes.some((pt) => pt.colores.some((n) => !colores.find((c) => c.nombre === n))) && (
             <p className="adm-error">
-              Estos colores ya no están en {materialElegido.nombre} y se quitarán al guardar:{' '}
-              {f.colores.filter((n) => !colores.find((c) => c.nombre === n)).join(', ')}
+              Algunos colores ya no están en {materialElegido.nombre} y se quitarán al guardar:{' '}
+              {[...new Set(f.colores_partes.flatMap((pt) => pt.colores.filter((n) => !colores.find((c) => c.nombre === n))))].join(', ')}
             </p>
           )}
         </fieldset>
@@ -313,6 +299,108 @@ export default function FormProducto({ producto, copiaDe, manejarError, material
           </button>
         </div>
       </form>
+    </div>
+  )
+}
+
+// Partes de color del producto. Ej.: "Esfera" (Rojo, Dorado) y "Letras" (Blanco, Dorado).
+// El cliente elige un color por cada parte.
+const SUGERENCIAS = ['Base', 'Letras', 'Figura', 'Detalles', 'Borde']
+
+function EditorPartes({ partes, colores, cambiar }) {
+  const lista = partes.length ? partes : []
+  const cambiarParte = (i, cambios) => cambiar(lista.map((pt, n) => (n === i ? { ...pt, ...cambios } : pt)))
+
+  function agregarParte() {
+    const usadas = new Set(lista.map((pt) => pt.parte.toLowerCase()))
+    const nombre = lista.length === 0 ? 'Color' : SUGERENCIAS.find((s) => !usadas.has(s.toLowerCase())) ?? `Parte ${lista.length + 1}`
+    // Si la única parte se llama "Color", al agregar otra conviene darle un nombre real
+    const base = lista.length === 1 && lista[0].parte === 'Color' ? [{ ...lista[0], parte: 'Base' }] : lista
+    cambiar([...base, { parte: nombre, colores: [] }])
+  }
+
+  if (!lista.length) {
+    return (
+      <>
+        <p className="adm-ayuda">Sin colores, el cliente no elige color.</p>
+        <button type="button" className="adm-btn" onClick={agregarParte}>+ Ofrecer colores</button>
+      </>
+    )
+  }
+
+  return (
+    <div className="adm-partes">
+      {lista.map((pt, i) => {
+        const todos = colores.length > 0 && colores.every((c) => pt.colores.includes(c.nombre))
+        return (
+          <div key={i} className="adm-parte">
+            <div className="adm-parte-cabeza">
+              {lista.length > 1 ? (
+                <input
+                  value={pt.parte}
+                  onChange={(e) => cambiarParte(i, { parte: e.target.value })}
+                  maxLength={30}
+                  placeholder="Nombre de la parte (ej. Letras)"
+                  aria-label="Nombre de la parte"
+                />
+              ) : (
+                <b>Colores que ofreces</b>
+              )}
+              <button
+                type="button"
+                className="adm-btn"
+                onClick={() => cambiarParte(i, { colores: todos ? [] : colores.map((c) => c.nombre) })}
+              >
+                {todos ? 'Ninguno' : 'Todos'}
+              </button>
+              {i > 0 && (
+                <button type="button" className="adm-btn" onClick={() => cambiarParte(i, { colores: [...lista[i - 1].colores] })} title="Copiar los colores de la parte de arriba">
+                  Igual que arriba
+                </button>
+              )}
+              <button
+                type="button"
+                className="adm-btn peligro"
+                onClick={() => {
+                  const resto = lista.filter((_, n) => n !== i)
+                  // Si queda una sola parte, vuelve a ser "Color" simple
+                  cambiar(resto.length === 1 ? [{ ...resto[0], parte: 'Color' }] : resto)
+                }}
+                aria-label={`Quitar ${pt.parte}`}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="adm-checks">
+              {colores.map((c) => (
+                <label key={c.nombre} className="adm-check">
+                  <input
+                    type="checkbox"
+                    checked={pt.colores.includes(c.nombre)}
+                    onChange={() =>
+                      cambiarParte(i, {
+                        colores: pt.colores.includes(c.nombre) ? pt.colores.filter((x) => x !== c.nombre) : [...pt.colores, c.nombre],
+                      })
+                    }
+                  />
+                  <span className="adm-muestra" style={{ background: c.hex }} />
+                  {c.nombre}
+                </label>
+              ))}
+            </div>
+          </div>
+        )
+      })}
+      {lista.length < 6 && (
+        <button type="button" className="adm-btn" onClick={agregarParte}>
+          + Agregar otra parte con su propio color (ej. letras)
+        </button>
+      )}
+      <p className="adm-ayuda">
+        {lista.length > 1
+          ? `El cliente elegirá un color para cada parte (${lista.map((pt) => pt.parte || '…').join(', ')}).`
+          : 'El cliente deberá elegir un color antes de pedir. Si la pieza lleva dos colores (ej. esfera y letras), agrega otra parte.'}
+      </p>
     </div>
   )
 }

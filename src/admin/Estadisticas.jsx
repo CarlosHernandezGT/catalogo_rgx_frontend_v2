@@ -19,7 +19,7 @@ export default function Estadisticas({ manejarError }) {
   }, [dias, manejarError])
 
   const totales = useMemo(() => {
-    const t = { visita: 0, vista: 0, whatsapp: 0, instagram: 0, cotizacion: 0 }
+    const t = { visita: 0, vista: 0, whatsapp: 0, instagram: 0, cotizacion: 0, wa_general: 0, pedido_abrir: 0, pedido_enviar: 0, compartir: 0, aviso: 0 }
     datos?.porDia.forEach((r) => (t[r.tipo] = (t[r.tipo] ?? 0) + r.cantidad))
     return t
   }, [datos])
@@ -53,7 +53,7 @@ export default function Estadisticas({ manejarError }) {
       </div>
       <p className="adm-ayuda">
         Contadores anónimos: no se guarda quién visita, solo cuántas veces. Tus pruebas en tu computadora (npm run dev) no se cuentan.
-        "Pedidos" cuenta cuántas veces tocaron WhatsApp o Instagram; no todos terminan en una compra.
+        "Pedidos" cuenta cuántas veces tocaron WhatsApp o Instagram; no todos terminan en una compra. "Pedido personalizado" es enviados / abiertos.
       </p>
 
       {!datos ? (
@@ -67,6 +67,10 @@ export default function Estadisticas({ manejarError }) {
               ['Pedidos por WhatsApp', totales.whatsapp],
               ['Pedidos por Instagram', totales.instagram],
               ['En cotizaciones', totales.cotizacion],
+              ['WhatsApp general', totales.wa_general],
+              ['Pedido personalizado', `${totales.pedido_enviar} / ${totales.pedido_abrir}`],
+              ['Productos compartidos', totales.compartir],
+              ['Clics en el aviso', totales.aviso],
             ].map(([n, v]) => (
               <div key={n} className="adm-stat">
                 <b>{v}</b>
@@ -101,6 +105,7 @@ export default function Estadisticas({ manejarError }) {
                     <th>WhatsApp</th>
                     <th>Instagram</th>
                     <th>Cotización</th>
+                    <th>Compartido</th>
                     <th title="Pedidos iniciados por cada 100 vistas">Conversión</th>
                   </tr>
                 </thead>
@@ -119,6 +124,7 @@ export default function Estadisticas({ manejarError }) {
                         <td>{p.whatsapp ?? 0}</td>
                         <td>{p.instagram ?? 0}</td>
                         <td>{p.cotizacion ?? 0}</td>
+                        <td>{p.compartir ?? 0}</td>
                         <td>{p.vistas ? `${Math.round((pedidos / p.vistas) * 100)}%` : '—'}</td>
                       </tr>
                     )
@@ -127,8 +133,52 @@ export default function Estadisticas({ manejarError }) {
               </table>
             </div>
           )}
+
+          <div className="adm-dos-columnas adm-clics">
+            <TablaDetalle
+              titulo="De dónde llegan"
+              ayuda='Para medir tus propios enlaces agrega ?ref= al final, ej. tu-sitio.com/?ref=bio-instagram o ?ref=qr-bazar.'
+              filas={datos.origenes}
+              vacio="Sin visitas con origen en este periodo."
+            />
+            <TablaDetalle titulo="Qué buscan" filas={datos.busquedas} vacio="Nadie ha buscado todavía." />
+            <TablaDetalle
+              titulo="Búsquedas sin resultados"
+              ayuda="Ideas de productos que la gente quiere y no tienes."
+              filas={datos.busquedasVacias}
+              vacio="Ninguna búsqueda quedó sin resultados."
+            />
+            <TablaDetalle titulo="Categorías y filtros más usados" filas={datos.filtros} vacio="Nadie ha usado los filtros todavía." />
+            <TablaDetalle titulo="Botones de WhatsApp (sin producto)" filas={datos.whatsappGeneral} vacio="Sin clics en este periodo." />
+            <TablaDetalle titulo="Desde dónde abren el pedido personalizado" filas={datos.pedidoDesde} vacio="Nadie lo ha abierto todavía." />
+          </div>
         </>
       )}
     </section>
+  )
+}
+
+function TablaDetalle({ titulo, ayuda, filas = [], vacio }) {
+  const max = Math.max(1, ...filas.map((f) => f.cantidad))
+  return (
+    <div>
+      <h3 className="adm-subtitulo">{titulo}</h3>
+      {ayuda && <p className="adm-ayuda">{ayuda}</p>}
+      {filas.length === 0 ? (
+        <p className="adm-meta">{vacio}</p>
+      ) : (
+        <div className="adm-barras-h">
+          {filas.map((f) => (
+            <div key={f.detalle} className="adm-barra-h">
+              <div className="adm-barra-h-texto">
+                <span>{f.detalle}</span>
+                <b>{f.cantidad}</b>
+              </div>
+              <div className="adm-barra-h-fondo azul"><span style={{ width: `${(f.cantidad / max) * 100}%` }} /></div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

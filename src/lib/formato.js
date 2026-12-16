@@ -44,7 +44,7 @@ export const enlaceProducto = (p) => `${window.location.origin}${window.location
 // Líneas de color y texto personalizado (solo si se eligieron)
 function lineasOpciones(p, { color, texto } = {}) {
   return [
-    color ? `Color: ${color}` : null,
+    color ? `${color.includes(': ') ? 'Colores' : 'Color'}: ${color}` : null,
     texto ? `${p.texto_etiqueta || 'Texto personalizado'}: "${texto}"` : null,
   ]
 }
@@ -68,7 +68,7 @@ export function mensajeCotizacion(items) {
   const piezas = piezasPorProducto(items)
   const lineas = items.flatMap(({ producto: p, cantidad, color, texto }) => {
     const unit = precioEnCotizacion(p, piezas)
-    const extras = [color && `color ${color}`, texto && `"${texto}"`].filter(Boolean).join(', ')
+    const extras = [color && (color.includes(': ') ? color : `color ${color}`), texto && `"${texto}"`].filter(Boolean).join(', ')
     return [`• ${cantidad} x *${p.nombre}*${extras ? ` (${extras})` : ''}: ${quetzales(unit)} c/u = ${quetzales(unit * cantidad)}`]
   })
   const total = totalCotizacion(items)
