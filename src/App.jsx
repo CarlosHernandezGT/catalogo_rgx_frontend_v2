@@ -11,6 +11,10 @@ import { productoDeRuta, irA } from './hooks/useRuta.js'
 import Tarjeta, { TarjetaEsqueleto } from './components/Tarjeta.jsx'
 import Detalle from './components/Detalle.jsx'
 import Cotizacion from './components/Cotizacion.jsx'
+import FormPedido from './components/FormPedido.jsx'
+import Trabajos from './components/Trabajos.jsx'
+import { registrar } from './lib/estadisticas.js'
+import { crearPaleta } from './lib/paleta.js'
 import { IcoBuscar, IcoLista, IcoCerrar, IcoWhatsApp, IcoInstagram } from './components/Iconos.jsx'
 
 gsap.registerPlugin(useGSAP)
@@ -28,6 +32,8 @@ export default function App({ hash }) {
   const cache = useRef(leerCache())
   const [productos, setProductos] = useState(cache.current?.productos ?? [])
   const [categorias, setCategorias] = useState(cache.current?.categorias ?? [])
+  const [config, setConfig] = useState(cache.current?.config ?? { aviso: null, colores: [] })
+  const [trabajos, setTrabajos] = useState(cache.current?.trabajos ?? [])
   const [estado, setEstado] = useState(cache.current ? 'listo' : 'cargando') // cargando | listo | error
   const [lento, setLento] = useState(false)
   const [intento, setIntento] = useState(0)
@@ -43,9 +49,11 @@ export default function App({ hash }) {
     const ctrl = new AbortController()
     const t = setTimeout(() => setLento(true), 3500)
     cargarCatalogo(ctrl.signal)
-      .then(({ productos, categorias }) => {
+      .then(({ productos, categorias, config, trabajos }) => {
         setProductos(productos)
         setCategorias(categorias)
+        setConfig(config)
+        setTrabajos(trabajos)
         setEstado('listo')
       })
       .catch((err) => {
@@ -61,6 +69,11 @@ export default function App({ hash }) {
       ctrl.abort()
     }
   }, [intento])
+
+  useEffect(() => registrar('visita'), [])
+
+  // Material + nombre del color -> código para pintar las muestras
+  const paleta = useMemo(() => crearPaleta(config), [config])
 
   const avisar = useCallback((texto) => {
     setAviso({ texto, id: Date.now() })
@@ -89,6 +102,7 @@ export default function App({ hash }) {
 
   // ---------- Detalle ----------
   const idDetalle = productoDeRuta(hash)
+  const formPedidoAbierto = hash.startsWith('#/pedido')
   const detalle = idDetalle ? productos.find((p) => p.id === idDetalle) : null
   const relacionados = useMemo(() => {
     if (!detalle) return []
@@ -103,12 +117,12 @@ export default function App({ hash }) {
   const abiertoDesdeDentro = useRef(false)
   const hashAnterior = useRef(hash)
   useEffect(() => {
-    if (idDetalle && hashAnterior.current !== hash && !productoDeRuta(hashAnterior.current)) {
-      abiertoDesdeDentro.current = true
-    }
-    if (!idDetalle) abiertoDesdeDentro.current = false
+    const modal = idDetalle || formPedidoAbierto
+    const anteriorEraModal = productoDeRuta(hashAnterior.current) || hashAnterior.current.startsWith('#/pedido')
+    if (modal && hashAnterior.current !== hash && !anteriorEraModal) abiertoDesdeDentro.current = true
+    if (!modal) abiertoDesdeDentro.current = false
     hashAnterior.current = hash
-  }, [hash, idDetalle])
+  }, [hash, idDetalle, formPedidoAbierto])
 
   const cerrarDetalle = useCallback(() => {
     if (abiertoDesdeDentro.current) window.history.back()
@@ -119,7 +133,7 @@ export default function App({ hash }) {
   const itemsCot = useMemo(
     () =>
       cot.items
-        .map(({ id, cantidad }) => ({ producto: productos.find((p) => p.id === id), cantidad }))
+        .map((x) => ({ ...x, producto: productos.find((p) => p.id === x.id) }))
         .filter((x) => x.producto && x.producto.disponible),
     [cot.items, productos]
   )
@@ -127,8 +141,8 @@ export default function App({ hash }) {
   const piezas = itemsCot.reduce((s, x) => s + x.cantidad, 0)
 
   const agregar = useCallback(
-    (p, cantidad = 1) => {
-      cot.agregar(p.id, cantidad)
+    (p, cantidad = 1, opciones = {}) => {
+      cot.agregar(p.id, cantidad, opciones)
       avisar(`Agregado a tu cotización: ${p.nombre}`)
     },
     [cot, avisar]
@@ -171,6 +185,12 @@ export default function App({ hash }) {
     <div ref={contenedor} className="sitio">
       <a href="#catalogo" className="saltar">Saltar al catálogo</a>
 
+      {config.aviso && (
+        <div className="aviso-barra" role="note">
+          {config.aviso.enlace ? <a href={config.aviso.enlace}>{config.aviso.texto}</a> : <span>{config.aviso.texto}</span>}
+        </div>
+      )}
+
       {/* ---------- Barra superior ---------- */}
       <header className="barra">
         <div className="barra-interior">
@@ -212,7 +232,7 @@ export default function App({ hash }) {
         <p className="hero-sub">{HERO.subtitulo}</p>
         <div className="hero-botones">
           <a href="#catalogo" className="btn btn-primario btn-grande">Ver catálogo</a>
-          <a href={linkWhatsApp(MENSAJE_PERSONALIZADO)} target="_blank" rel="noreferrer" className="btn btn-contorno btn-grande">
+          <a href="#/pedido" className="btn btn-contorno btn-grande">
             Pedido personalizado
           </a>
         </div>
@@ -300,14 +320,7 @@ export default function App({ hash }) {
             <p>¿Buscas algo específico? Lo podemos imprimir a pedido.</p>
             <div className="vacio-botones">
               <button className="btn btn-contorno" onClick={limpiar}>Ver todo el catálogo</button>
-              <a
-                className="btn btn-wa"
-                href={linkWhatsApp(`${MENSAJE_PERSONALIZADO}${filtros.q ? ` busco "${filtros.q}"` : ''}`)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <IcoWhatsApp /> Pedir a medida
-              </a>
+              <a className="btn btn-primario" href="#/pedido">Pedir a medida</a>
             </div>
           </div>
         )}
@@ -315,11 +328,13 @@ export default function App({ hash }) {
         {estado === 'listo' && visibles.length > 0 && (
           <div className="grid grid-catalogo">
             {visibles.map((p) => (
-              <Tarjeta key={p.id} p={p} enLista={idsEnLista.has(p.id)} alAgregar={agregar} />
+              <Tarjeta key={p.id} p={p} paleta={paleta} enLista={idsEnLista.has(p.id)} alAgregar={agregar} />
             ))}
           </div>
         )}
       </main>
+
+      <Trabajos trabajos={trabajos} />
 
       {/* ---------- Cómo funciona ---------- */}
       <section className="seccion" aria-labelledby="como-titulo">
@@ -342,9 +357,12 @@ export default function App({ hash }) {
             <h2>¿Tienes una idea?</h2>
             <p>Mándanos una foto, un boceto o las medidas, y te cotizamos una pieza hecha a tu medida.</p>
           </div>
-          <a href={linkWhatsApp(MENSAJE_PERSONALIZADO)} target="_blank" rel="noreferrer" className="btn btn-primario btn-grande">
-            <IcoWhatsApp /> Cotizar mi idea
-          </a>
+          <div className="banda-botones">
+            <a href="#/pedido" className="btn btn-primario btn-grande">Cotizar mi idea</a>
+            <a href={linkWhatsApp(MENSAJE_PERSONALIZADO)} target="_blank" rel="noreferrer" className="btn btn-wa btn-grande">
+              <IcoWhatsApp /> WhatsApp
+            </a>
+          </div>
         </div>
       </section>
 
@@ -387,6 +405,7 @@ export default function App({ hash }) {
       {detalle && (
         <Detalle
           p={detalle}
+          paleta={paleta}
           relacionados={relacionados}
           enLista={idsEnLista.has(detalle.id)}
           alAgregar={agregar}
@@ -402,6 +421,8 @@ export default function App({ hash }) {
           </div>
         </div>
       )}
+
+      {formPedidoAbierto && <FormPedido alCerrar={cerrarDetalle} />}
 
       <Cotizacion
         abierta={cajonAbierto}

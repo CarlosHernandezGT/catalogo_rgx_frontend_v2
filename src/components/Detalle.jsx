@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Galeria from '../Galeria.jsx'
-import Tarjeta, { Precio, PrecioCantidad, Insignias } from './Tarjeta.jsx'
+import Tarjeta, { Precio, PrecioCantidad, PromoHasta, Insignias } from './Tarjeta.jsx'
 import {
   linkWhatsApp,
   mensajeProducto,
@@ -10,12 +10,24 @@ import {
   tieneDescuento,
   precioUnitario,
 } from '../lib/formato.js'
-import { IcoCerrar, IcoWhatsApp, IcoInstagram, IcoCompartir, IcoMas, IcoMenos } from './Iconos.jsx'
+import { registrar } from '../lib/estadisticas.js'
+import { IcoCerrar, IcoWhatsApp, IcoInstagram, IcoCompartir, IcoMas, IcoMenos, IcoCheck } from './Iconos.jsx'
 import { NEGOCIO } from '../config.js'
 
-export default function Detalle({ p, relacionados, enLista, alAgregar, alCerrar, avisar }) {
+const MAX_TEXTO = 40
+
+export default function Detalle({ p, paleta, relacionados, enLista, alAgregar, alCerrar, avisar }) {
   const [cantidad, setCantidad] = useState(1)
+  const [color, setColor] = useState('')
+  const [texto, setTexto] = useState('')
+  const [faltan, setFaltan] = useState(false)
   const panel = useRef(null)
+  const campoTexto = useRef(null)
+
+  const pideColor = p.colores?.length > 0
+  const pideTexto = Boolean(p.personalizable)
+  const opciones = { color, texto: texto.trim() }
+  const completo = (!pideColor || color) && (!pideTexto || texto.trim())
 
   // Título de la pestaña, bloqueo de scroll, Esc para cerrar y foco al abrir
   useEffect(() => {
@@ -34,8 +46,23 @@ export default function Detalle({ p, relacionados, enLista, alAgregar, alCerrar,
 
   useEffect(() => {
     setCantidad(1)
+    setColor(p.colores?.length === 1 ? p.colores[0] : '')
+    setTexto('')
+    setFaltan(false)
     panel.current?.parentElement?.scrollTo({ top: 0 })
-  }, [p.id])
+    registrar('vista', p.id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.id, p.colores?.join('|')])
+
+  // Antes de pedir: si falta el color o el texto, se marca y no se continúa
+  function validar(e) {
+    if (completo) return true
+    e?.preventDefault()
+    setFaltan(true)
+    if (pideTexto && !texto.trim()) campoTexto.current?.focus()
+    avisar(pideColor && !color ? 'Elige un color primero' : `Escribe ${(p.texto_etiqueta || 'el texto').toLowerCase()} primero`)
+    return false
+  }
 
   async function compartir() {
     const url = enlaceProducto(p)
@@ -52,8 +79,16 @@ export default function Detalle({ p, relacionados, enLista, alAgregar, alCerrar,
   }
 
   async function porInstagram() {
-    const copiado = await abrirInstagramConMensaje(mensajeProducto(p, cantidad))
+    if (!validar()) return
+    registrar('instagram', p.id)
+    const copiado = await abrirInstagramConMensaje(mensajeProducto(p, cantidad, opciones))
     avisar(copiado ? 'Mensaje copiado: pégalo en el chat de Instagram' : 'Escríbenos el nombre del producto en Instagram')
+  }
+
+  function aCotizacion() {
+    if (!validar()) return
+    alAgregar(p, cantidad, opciones)
+    if (pideTexto) setTexto('') // listo para agregar otro con un nombre distinto
   }
 
   return (
@@ -79,36 +114,74 @@ export default function Detalle({ p, relacionados, enLista, alAgregar, alCerrar,
             )}
             <h2 id="detalle-titulo">{p.nombre}</h2>
             <Precio p={p} grande />
-            {tieneDescuento(p) && (
-              <p className="ahorro">Ahorras {quetzales(p.precio - p.precio_final)}</p>
-            )}
+            {tieneDescuento(p) && <p className="ahorro">Ahorras {quetzales(p.precio - p.precio_final)}</p>}
+            <PromoHasta p={p} />
             <PrecioCantidad p={p} />
 
             {p.descripcion && <p className="detalle-desc">{p.descripcion}</p>}
 
-            {(p.material || p.dimensiones) && (
-              <dl className="ficha">
-                {p.material && (
-                  <div>
-                    <dt>Material</dt>
-                    <dd>{p.material}</dd>
-                  </div>
-                )}
-                {p.dimensiones && (
-                  <div>
-                    <dt>Medidas</dt>
-                    <dd>{p.dimensiones}</dd>
-                  </div>
-                )}
+            <dl className="ficha">
+              {p.material && (
                 <div>
-                  <dt>Estado</dt>
-                  <dd className={p.disponible ? 'ok' : 'no'}>{p.disponible ? 'Disponible' : 'Agotado'}</dd>
+                  <dt>Material</dt>
+                  <dd>{p.material}</dd>
                 </div>
-              </dl>
-            )}
+              )}
+              {p.dimensiones && (
+                <div className="ficha-ancha">
+                  <dt>Medidas</dt>
+                  <dd>{p.dimensiones}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Estado</dt>
+                <dd className={p.disponible ? 'ok' : 'no'}>{p.disponible ? 'Disponible' : 'Agotado'}</dd>
+              </div>
+            </dl>
 
             {p.disponible ? (
               <>
+                {pideColor && (
+                  <fieldset className={faltan && !color ? 'opcion falta' : 'opcion'}>
+                    <legend>
+                      Color{color && <span className="opcion-valor">: {color}</span>}
+                    </legend>
+                    <div className="colores">
+                      {p.colores.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          className={c === color ? 'color activo' : 'color'}
+                          onClick={() => setColor(c)}
+                          aria-pressed={c === color}
+                          aria-label={c}
+                          title={c}
+                        >
+                          <span className="color-muestra" style={{ background: paleta.hex(p.material, c) }}>
+                            {c === color && <IcoCheck width={16} height={16} />}
+                          </span>
+                          <span className="color-nombre">{c}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
+
+                {pideTexto && (
+                  <label className={faltan && !texto.trim() ? 'opcion falta' : 'opcion'}>
+                    <span className="opcion-titulo">{p.texto_etiqueta || 'Texto personalizado'}</span>
+                    <input
+                      ref={campoTexto}
+                      className="campo"
+                      value={texto}
+                      onChange={(e) => setTexto(e.target.value.slice(0, MAX_TEXTO))}
+                      placeholder="Ej. Sofía"
+                      maxLength={MAX_TEXTO}
+                    />
+                    <span className="opcion-ayuda">{texto.length}/{MAX_TEXTO} · Revisa bien la ortografía, se imprime tal cual.</span>
+                  </label>
+                )}
+
                 <div className="cantidad-fila">
                   <span>Cantidad</span>
                   <div className="cantidad">
@@ -123,14 +196,24 @@ export default function Detalle({ p, relacionados, enLista, alAgregar, alCerrar,
                     <span> ({quetzales(precioUnitario(p, cantidad))} c/u)</span>
                   </p>
                 )}
+                {pideTexto && cantidad > 1 && (
+                  <p className="opcion-ayuda">¿Cada pieza con un texto distinto? Agrégalas una por una a tu cotización.</p>
+                )}
+
                 <div className="detalle-acciones">
-                  <a className="btn btn-wa btn-grande" href={linkWhatsApp(mensajeProducto(p, cantidad))} target="_blank" rel="noreferrer">
+                  <a
+                    className="btn btn-wa btn-grande"
+                    href={linkWhatsApp(mensajeProducto(p, cantidad, opciones))}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => validar(e) && registrar('whatsapp', p.id)}
+                  >
                     <IcoWhatsApp /> Pedir por WhatsApp
                   </a>
                   <button className="btn btn-ig btn-grande" onClick={porInstagram}>
                     <IcoInstagram /> Pedir por Instagram
                   </button>
-                  <button className="btn btn-secundario btn-grande" onClick={() => alAgregar(p, cantidad)}>
+                  <button className="btn btn-secundario btn-grande" onClick={aCotizacion}>
                     <IcoMas /> {enLista ? 'Sumar a mi cotización' : 'Agregar a cotización'}
                   </button>
                 </div>
@@ -141,6 +224,7 @@ export default function Detalle({ p, relacionados, enLista, alAgregar, alCerrar,
                 href={linkWhatsApp(`Hola, vi que "${p.nombre}" está agotado. ¿Pueden imprimir otro?`)}
                 target="_blank"
                 rel="noreferrer"
+                onClick={() => registrar('whatsapp', p.id)}
               >
                 <IcoWhatsApp /> Preguntar si pueden imprimir otro
               </a>
@@ -157,7 +241,7 @@ export default function Detalle({ p, relacionados, enLista, alAgregar, alCerrar,
             <h3 className="titulo-seccion">También te puede gustar</h3>
             <div className="grid grid-compacta">
               {relacionados.map((r) => (
-                <Tarjeta key={r.id} p={r} enLista={false} alAgregar={(x) => alAgregar(x, 1)} />
+                <Tarjeta key={r.id} p={r} paleta={paleta} enLista={false} alAgregar={(x) => alAgregar(x, 1)} />
               ))}
             </div>
           </section>

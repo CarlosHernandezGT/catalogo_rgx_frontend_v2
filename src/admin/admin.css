@@ -31,6 +31,7 @@
 }
 
 .adm-btn {
+  white-space: nowrap;
   display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
   font-size: 0.88rem; font-weight: 600; text-decoration: none;
   color: var(--texto); background: var(--superficie-3);
@@ -205,3 +206,166 @@
 .adm-ruta-fila { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
 .adm-fotos-lista li.rota img { visibility: hidden; }
 .adm-mayoreo { margin-left: 0.5rem; font-size: 0.78rem; font-weight: 600; color: var(--ok); }
+
+/* ---------- Versión 4 ---------- */
+.adm-tabs { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; scrollbar-width: thin; }
+.adm-tabs button { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; }
+.adm-tab-badge {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center;
+  background: var(--oferta); color: #fff; font-size: 0.72rem; font-weight: 700;
+}
+.adm-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.4rem 0 0.8rem; }
+.adm-chip {
+  display: inline-flex; align-items: center; gap: 0.35rem; min-height: 36px; padding: 0.35rem 0.8rem;
+  border-radius: 999px; border: 1.5px solid var(--linea); background: var(--superficie-2); color: var(--suave);
+  font-weight: 600; font-size: 0.85rem;
+}
+.adm-chip span { background: var(--superficie-3); color: var(--texto); border-radius: 999px; padding: 0 0.4rem; font-size: 0.75rem; }
+.adm-chip.activa { border-color: var(--acento); color: var(--texto); background: var(--acento-fondo); }
+.adm-etiqueta { display: block; font-weight: 600; font-size: 0.88rem; color: var(--suave); margin-bottom: 0.35rem; }
+.adm-modal label.adm-corto, .adm-corto { max-width: 260px; }
+.adm .casilla-con-unidad input { padding-right: 2.6rem; }
+.adm-muestra { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.3); flex: none; }
+.adm-hasta { margin-left: 0.5rem; font-size: 0.76rem; color: var(--suave); }
+.adm-hasta.vencido { color: var(--peligro); }
+.adm-descuento .adm-fecha { width: auto; }
+.adm-fila.tres { grid-template-columns: repeat(3, 1fr); }
+.adm-fila.cuatro { grid-template-columns: repeat(4, 1fr); }
+.adm-subtitulo { margin: 1.4rem 0 0.6rem; font-size: 1.1rem; }
+.adm-acciones.inicio { justify-content: flex-start; }
+
+/* Pedidos */
+.adm-pedido { align-items: flex-start; border-left: 4px solid var(--linea-fuerte); }
+.adm-pedido.estado-nuevo { border-left-color: var(--oferta); }
+.adm-pedido.estado-cotizado { border-left-color: #f0b429; }
+.adm-pedido.estado-imprimiendo { border-left-color: var(--acento); }
+.adm-pedido.estado-listo { border-left-color: #3ea8ff; }
+.adm-pedido.estado-entregado { border-left-color: var(--ok); opacity: 0.75; }
+.adm-pedido.estado-cancelado { opacity: 0.5; }
+.adm-pedido-desc { font-size: 0.9rem; color: #d4d4da; margin: 0.2rem 0; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.adm-badge.web { background: var(--oferta); }
+.adm-estado { width: auto !important; min-height: 38px; padding: 0.3rem 0.6rem !important; font-weight: 600; }
+
+/* Estadísticas */
+.adm-grafica { display: flex; align-items: flex-end; gap: 2px; height: 140px; padding: 0.5rem; background: var(--superficie-2); border-radius: 12px; border: 1px solid var(--linea); }
+.adm-barra-dia { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.adm-barra-dia span { display: block; width: 100%; min-height: 2px; background: var(--acento); border-radius: 3px 3px 0 0; }
+.adm-barra-dia:hover span { background: var(--acento-claro); }
+.adm-grafica-pie { display: flex; justify-content: space-between; margin-top: 0.3rem; }
+.adm-tabla-envoltura { overflow-x: auto; }
+.adm-tabla { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.adm-tabla th, .adm-tabla td { padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--linea); text-align: right; white-space: nowrap; }
+.adm-tabla th:first-child, .adm-tabla td:first-child { text-align: left; white-space: normal; }
+.adm-tabla th { color: var(--suave); font-weight: 600; font-size: 0.8rem; }
+.adm-tabla-prod { display: inline-flex; align-items: center; gap: 0.5rem; }
+.adm-tabla-prod img { width: 34px; height: 34px; border-radius: 6px; object-fit: cover; }
+
+/* Calculadora */
+.adm-calc { display: grid; grid-template-columns: 1fr 1.1fr; gap: 1.2rem; }
+.adm-calc-entrada, .adm-calc-resultado { display: flex; flex-direction: column; gap: 0.7rem; }
+.adm-campo, .adm-parametros label, .adm-bloque label { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; font-size: 0.85rem; color: var(--suave); }
+.adm-bloque label.adm-check { flex-direction: row; color: var(--texto); font-weight: 500; }
+.adm-precios { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+.adm-precios div { background: var(--superficie-2); border: 1px solid var(--linea); border-radius: 12px; padding: 0.8rem; display: flex; flex-direction: column; gap: 0.15rem; }
+.adm-precios span { font-size: 0.78rem; color: var(--suave); }
+.adm-precios b { font-family: var(--fuente-titulo); font-size: 1.4rem; }
+.adm-precios .destacado { border-color: var(--acento); background: var(--acento-fondo); }
+.adm-precios .destacado b { font-size: 1.8rem; }
+.adm-desglose td { white-space: normal; }
+.adm-desglose tr.total td { font-weight: 700; color: var(--texto); border-top: 2px solid var(--linea-fuerte); }
+.adm-parametros, .adm-ajustes { display: flex; flex-direction: column; gap: 1rem; }
+.adm-parametros fieldset, .adm-bloque { border: 1px solid var(--linea-fuerte); border-radius: 12px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.7rem; }
+.adm-parametros legend, .adm-bloque legend { font-weight: 700; padding: 0 0.3rem; }
+.adm-margen { grid-template-columns: 1fr 1fr; align-items: end; }
+
+/* Ajustes */
+.adm-vista-aviso { background: linear-gradient(90deg, var(--acento), #ff8a47); color: #fff; font-weight: 600; text-align: center; padding: 0.5rem; border-radius: 8px; font-size: 0.9rem; }
+.adm-paleta { display: flex; flex-direction: column; gap: 0.4rem; }
+.adm-color { display: flex; gap: 0.5rem; align-items: center; }
+.adm .adm-color input[type='color'] { width: 46px; height: 40px; padding: 2px; flex: none; cursor: pointer; }
+.adm-color.nuevo { margin-top: 0.3rem; }
+
+@media (max-width: 760px) {
+  .adm-calc { grid-template-columns: 1fr; }
+  .adm-fila.cuatro { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 560px) {
+  .adm-fila.tres, .adm-precios { grid-template-columns: 1fr; }
+}
+
+/* Materiales y colores */
+.adm-materiales { display: flex; flex-direction: column; gap: 0.5rem; }
+.adm-material { border: 1px solid var(--linea); border-radius: 12px; background: var(--superficie-2); }
+.adm-material.abierto { border-color: var(--linea-fuerte); }
+.adm-material-cabeza { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.5rem 0.4rem 0.2rem; }
+.adm-material-titulo {
+  flex: 1; display: flex; align-items: center; gap: 0.6rem; min-height: 40px; text-align: left;
+  background: none; border: none; color: var(--texto); padding: 0.2rem 0.5rem; flex-wrap: wrap;
+}
+.adm-flecha { color: var(--suave); width: 1rem; }
+.adm-material-muestras { display: flex; gap: 3px; flex-wrap: wrap; }
+.adm-material-cuerpo { padding: 0.2rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.7rem; border-top: 1px solid var(--linea); padding-top: 0.8rem; }
+.adm-copiar { max-width: 320px; }
+
+/* ---------- Finanzas ---------- */
+.adm-finanzas-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
+.adm-finanzas-cabeza .adm-chips { margin: 0; }
+.adm-periodo { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.adm-periodo select, .adm-periodo input, .adm-select-auto { width: auto !important; }
+.adm-stats-dinero { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.adm-stats-dinero .adm-stat b { font-size: 1.35rem; }
+.adm-stat.positivo { border-color: rgba(43, 212, 107, 0.45); background: rgba(43, 212, 107, 0.08); }
+.adm-stat.positivo b { color: var(--ok); }
+.adm-stat.negativo { border-color: rgba(255, 90, 90, 0.45); background: rgba(255, 90, 90, 0.08); }
+.adm-stat.negativo b { color: var(--peligro); }
+.adm-meses { display: flex; align-items: stretch; gap: 6px; height: 180px; padding: 0.6rem; background: var(--superficie-2); border: 1px solid var(--linea); border-radius: 12px; }
+.adm-mes { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.adm-mes-barras { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+.adm-mes-barras span { width: 42%; max-width: 18px; min-height: 2px; border-radius: 3px 3px 0 0; }
+.adm-mes-nombre { text-align: center; font-size: 0.7rem; color: var(--suave); }
+.ingreso { background: var(--ok); }
+.gasto { background: var(--peligro); }
+.adm-leyenda { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--suave); margin-top: 0.4rem; }
+.adm-leyenda span { width: 12px; height: 12px; border-radius: 3px; display: inline-block; margin-left: 0.6rem; }
+.adm-leyenda span:first-child { margin-left: 0; }
+.adm-dos-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; }
+.adm-puesto { width: 22px; height: 22px; border-radius: 50%; background: var(--superficie-3); display: grid; place-items: center; font-size: 0.72rem; font-weight: 700; flex: none; }
+.adm-barras-h { display: flex; flex-direction: column; gap: 0.6rem; }
+.adm-barra-h-texto { display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.85rem; }
+.adm-barra-h-texto span { color: var(--suave); }
+.adm-barra-h-fondo { height: 8px; background: var(--superficie-3); border-radius: 999px; overflow: hidden; margin-top: 0.25rem; }
+.adm-barra-h-fondo span { display: block; height: 100%; background: var(--peligro); border-radius: 999px; }
+.adm-total-lista { margin: 0.6rem 0 0; }
+.adm-venta h3 { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; font-family: var(--fuente-titulo); font-size: 1.1rem; }
+.adm-venta-items { font-size: 0.88rem; color: #d4d4da; margin: 0.15rem 0; }
+.adm-badge.especial { background: #7c3aed; }
+.adm-badge.pedido { background: var(--superficie-3); color: var(--suave); }
+.adm-badge.vendido { background: rgba(43, 212, 107, 0.15); color: var(--ok); display: inline-flex; align-items: center; padding: 0.35rem 0.6rem; font-size: 0.8rem; }
+.adm-tabla-gastos td { vertical-align: middle; }
+.adm-celda-cat { color: var(--suave); font-size: 0.82rem; white-space: normal !important; max-width: 220px; }
+.adm-botones.fin { justify-content: flex-end; flex-wrap: nowrap; }
+
+/* Formulario de venta */
+.adm-modal-ancho { max-width: 820px; }
+.adm-especial { background: var(--superficie-2); border: 1px solid var(--linea); border-radius: 12px; padding: 0.7rem 0.9rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.adm-especial-opciones { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.adm-especial-opciones select { width: auto; }
+.adm-renglones { display: flex; flex-direction: column; gap: 0.5rem; }
+.adm-renglon { display: grid; grid-template-columns: 1fr 70px 100px 90px 40px; gap: 0.5rem; align-items: start; }
+.adm-renglon.especial { grid-template-columns: 1fr 70px 95px 95px 90px 40px; }
+.adm-renglon.cabecera { font-size: 0.75rem; color: var(--suave); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.adm-renglon-prod { display: flex; flex-direction: column; gap: 0.35rem; }
+.adm-subtotal { align-self: center; text-align: right; font-size: 0.92rem; }
+.adm .adm-rebajado { border-color: #7c3aed; }
+.adm-total-venta { display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; }
+.adm-total-venta b { font-family: var(--fuente-titulo); font-size: 1.5rem; margin-left: 0.4rem; }
+
+@media (max-width: 760px) {
+  .adm-dos-columnas { grid-template-columns: 1fr; }
+  .adm-renglon, .adm-renglon.especial { grid-template-columns: 1fr 1fr; }
+  .adm-renglon-prod { grid-column: 1 / -1; }
+  .adm-renglon.cabecera { display: none; }
+  .adm-meses { gap: 2px; }
+}
+.adm-tabla-gastos th:nth-child(2), .adm-tabla-gastos td:nth-child(2), .adm-tabla-gastos th:nth-child(3), .adm-tabla-gastos td:nth-child(3) { text-align: left; white-space: normal; }
+.adm-barras-h + .adm-subtitulo { margin-top: 1.6rem; }

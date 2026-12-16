@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, subirFotos } from './api.js'
 
-const MAX = 12
+
 
 // Fotos del producto: subir (clic, arrastrar o cámara del celular), ordenar, elegir principal y quitar.
 // También acepta rutas manuales (/fotos/... o https://...) para las fotos que ya tienes en public/fotos.
-export default function GestorFotos({ fotos, cambiar, alSubiendo, manejarError }) {
+export default function GestorFotos({ fotos, cambiar, alSubiendo, manejarError, max: MAX = 12, titulo = "Fotos" }) {
   const [config, setConfig] = useState(null) // { subidaFotos, limiteMB }
   const [subiendo, setSubiendo] = useState(0)
   const [error, setError] = useState('')
@@ -33,7 +33,7 @@ export default function GestorFotos({ fotos, cambiar, alSubiendo, manejarError }
     if (!imagenes.length) return setError('Elige archivos de imagen (JPG, PNG o WebP).')
 
     const espacio = MAX - fotosRef.current.length
-    if (espacio <= 0) return setError(`Máximo ${MAX} fotos por producto.`)
+    if (espacio <= 0) return setError(`Máximo ${MAX} fotos aquí.`)
     const aSubir = imagenes.slice(0, espacio)
     const limite = (config?.limiteMB ?? 10) * 1024 * 1024
     const grandes = aSubir.filter((a) => a.size > limite)
@@ -43,7 +43,7 @@ export default function GestorFotos({ fotos, cambiar, alSubiendo, manejarError }
     try {
       const urls = await subirFotos(aSubir)
       cambiar([...fotosRef.current, ...urls])
-      if (imagenes.length > espacio) setError(`Solo se agregaron ${espacio}: el máximo es ${MAX} fotos.`)
+      if (imagenes.length > espacio) setError(`Solo se agregaron ${espacio}: el máximo es ${MAX}.`)
     } catch (err) {
       if (!manejarError?.(err)) setError(err.message)
     } finally {
@@ -70,7 +70,7 @@ export default function GestorFotos({ fotos, cambiar, alSubiendo, manejarError }
     if (!r) return
     if (!(r.startsWith('/') || r.startsWith('https://'))) return setError('La ruta debe empezar con /fotos/ o https://')
     if (fotos.includes(r)) return setError('Esa foto ya está en la lista.')
-    if (fotos.length >= MAX) return setError(`Máximo ${MAX} fotos por producto.`)
+    if (fotos.length >= MAX) return setError(`Máximo ${MAX} fotos aquí.`)
     setError('')
     cambiar([...fotos, r])
     setRuta('')
@@ -80,7 +80,7 @@ export default function GestorFotos({ fotos, cambiar, alSubiendo, manejarError }
 
   return (
     <fieldset className="adm-fotos">
-      <legend>Fotos ({fotos.length}/{MAX})</legend>
+      <legend>{titulo} ({fotos.length}/{MAX})</legend>
 
       {fotos.length > 0 && (
         <ol className="adm-fotos-lista">

@@ -247,7 +247,8 @@ h1, h2, h3 { font-family: var(--fuente-titulo); line-height: 1.15; letter-spacin
 @media (hover: hover) { .tarjeta:hover .foto-hover { opacity: 1; } }
 .tarjeta-agotada .tarjeta-foto img { filter: grayscale(0.7) brightness(0.7); }
 
-.insignias { position: absolute; top: 12px; left: 12px; display: flex; gap: 0.4rem; z-index: 2; }
+.insignias { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 0.4rem; z-index: 2; pointer-events: none; }
+.insignia { white-space: nowrap; }
 .insignia {
   font-size: 0.78rem; font-weight: 700; padding: 0.25rem 0.65rem; border-radius: 999px;
   letter-spacing: 0.02em; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
@@ -523,4 +524,127 @@ h1, h2, h3 { font-family: var(--fuente-titulo); line-height: 1.15; letter-spacin
 }
 @media (max-width: 380px) {
   .btn-cotizacion-texto { display: none; }
+}
+
+/* =========================================================
+   Versión 4: avisos, colores, personalización, pedidos, trabajos
+   ========================================================= */
+.aviso-barra {
+  background: linear-gradient(90deg, var(--acento), #ff8a47);
+  color: #fff; text-align: center; font-weight: 600; font-size: 0.9rem;
+  padding: 0.55rem 1rem; line-height: 1.35;
+}
+.aviso-barra a { color: #fff; text-underline-offset: 3px; }
+
+.insignia.personal { background: rgba(12, 12, 15, 0.85); color: var(--acento-claro); border: 1px solid rgba(255, 106, 26, 0.5); }
+.promo-hasta { font-size: 0.8rem; font-weight: 600; color: var(--oferta); }
+.tarjeta-acciones > .btn:not(.btn-icono) { flex: 1; }
+
+.muestras { display: flex; align-items: center; gap: 4px; margin-top: 0.15rem; }
+.muestra { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.25); }
+.muestras-mas { font-size: 0.72rem; color: var(--suave); margin-left: 2px; }
+
+/* Campos de texto del catálogo */
+.campo {
+  width: 100%; min-height: 46px; padding: 0.6rem 0.8rem;
+  background: var(--superficie-2); border: 1.5px solid var(--linea-fuerte); border-radius: 12px; color: var(--texto);
+  transition: border-color var(--t);
+}
+.campo:focus { outline: none; border-color: var(--acento); }
+textarea.campo { resize: vertical; min-height: 100px; }
+
+/* Opciones del detalle: color y texto */
+.opcion { border: none; display: flex; flex-direction: column; gap: 0.45rem; padding: 0; }
+.opcion legend, .opcion-titulo { font-weight: 600; color: var(--suave); font-size: 0.92rem; margin-bottom: 0.45rem; }
+.opcion-valor { color: var(--texto); }
+.opcion-ayuda { font-size: 0.8rem; color: var(--tenue); }
+.opcion.falta legend, .opcion.falta .opcion-titulo { color: var(--oferta); }
+.opcion.falta .campo { border-color: var(--oferta); }
+.colores { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.color {
+  display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0.3rem 0.8rem 0.3rem 0.35rem;
+  background: var(--superficie-2); border: 1.5px solid var(--linea); border-radius: 999px; font-size: 0.88rem; font-weight: 600;
+  transition: border-color var(--t);
+}
+.color:hover { border-color: var(--linea-fuerte); }
+.color.activo { border-color: var(--acento); background: var(--acento-fondo); }
+.opcion.falta .color { border-color: rgba(255, 61, 90, 0.45); }
+.color-muestra {
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  border: 2px solid rgba(255, 255, 255, 0.25); color: #fff; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
+}
+.ficha .ficha-ancha { grid-column: span 2; }
+
+.cajon-item-opciones { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; font-size: 0.8rem; color: var(--acento-claro); }
+
+/* Medidas por casillas */
+.casillas-medidas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+.casillas-medidas label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; color: var(--suave); font-weight: 600; }
+.casilla-con-unidad { position: relative; display: block; }
+.casilla-con-unidad input {
+  width: 100%; min-height: 46px; padding: 0.6rem 2.6rem 0.6rem 0.8rem;
+  background: var(--superficie-2); border: 1.5px solid var(--linea-fuerte); border-radius: 12px; color: var(--texto);
+}
+.casilla-con-unidad input:focus { outline: none; border-color: var(--acento); }
+.casilla-con-unidad .unidad { position: absolute; right: 0.8rem; top: 50%; transform: translateY(-50%); color: var(--tenue); font-size: 0.85rem; pointer-events: none; }
+
+/* Formulario de pedido personalizado */
+.modal-form { max-width: 640px; }
+.form-pedido { display: flex; flex-direction: column; gap: 1rem; }
+.form-pedido h2 { font-size: clamp(1.5rem, 3vw, 2rem); padding-right: 2.5rem; }
+.form-pedido label { display: flex; flex-direction: column; gap: 0.35rem; }
+.form-pedido label > span, .form-etiqueta { font-weight: 600; font-size: 0.9rem; color: var(--suave); display: block; margin-bottom: 0.35rem; }
+.form-pedido label > span { margin-bottom: 0; }
+.form-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+.form-corto { max-width: 200px; }
+.form-fotos { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.form-fotos figure { position: relative; width: 84px; height: 84px; }
+.form-fotos figure img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
+.form-fotos figure button {
+  position: absolute; top: -6px; right: -6px; width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--peligro); color: #fff; border: 2px solid var(--superficie);
+}
+.form-fotos-agregar {
+  width: 84px; height: 84px; border: 2px dashed var(--linea-fuerte); border-radius: 12px;
+  display: grid !important; place-items: center; color: var(--suave); font-weight: 600; font-size: 0.85rem; cursor: pointer;
+}
+.form-fotos-agregar:hover { border-color: var(--acento); color: var(--acento); }
+.form-error { color: var(--oferta); font-weight: 600; font-size: 0.9rem; }
+.btn-texto.centro { align-self: center; }
+.trampa { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.pedido-listo { text-align: center; padding: 2rem 0.5rem; display: flex; flex-direction: column; align-items: center; gap: 0.8rem; }
+.pedido-listo-icono { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: rgba(43, 212, 107, 0.15); color: var(--ok); }
+.pedido-listo p { color: var(--suave); max-width: 420px; }
+.banda-botones { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+
+/* Trabajos entregados */
+.seccion-sub { color: var(--suave); margin-top: 0.6rem; }
+.trabajos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.8rem; margin-top: 1.3rem; }
+.trabajo { position: relative; aspect-ratio: 1; padding: 0; border: 1px solid var(--linea); border-radius: var(--r); overflow: hidden; background: var(--superficie-2); }
+.trabajo img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s; }
+.trabajo:hover img { transform: scale(1.05); }
+.trabajo-titulo {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 1.5rem 0.8rem 0.7rem; text-align: left;
+  font-size: 0.88rem; font-weight: 600; background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+}
+.visor {
+  position: fixed; inset: 0; z-index: 70; background: rgba(5, 5, 8, 0.92);
+  display: grid; place-items: center; padding: 3.5rem 1rem 1rem; animation: aparecer 0.2s;
+}
+.visor figure { max-width: min(900px, 100%); display: flex; flex-direction: column; gap: 0.7rem; }
+.visor img { max-height: 75vh; width: auto; margin: 0 auto; border-radius: var(--r); }
+.visor figcaption { display: flex; flex-direction: column; gap: 0.2rem; text-align: center; }
+.visor figcaption span { color: var(--suave); }
+.visor .modal-cerrar { position: fixed; top: 1rem; right: 1rem; }
+.visor .flecha { position: fixed; }
+
+@media (max-width: 640px) {
+  .form-fila { grid-template-columns: 1fr; }
+  .casillas-medidas { gap: 0.4rem; }
+  .casilla-con-unidad input { padding-right: 2.2rem; }
+  .trabajos { grid-template-columns: repeat(2, 1fr); }
+  .muestras { display: none; }
+  .tarjeta .insignia.personal { display: none; }
+  .banda-botones { width: 100%; }
+  .banda-botones .btn { flex: 1; }
 }

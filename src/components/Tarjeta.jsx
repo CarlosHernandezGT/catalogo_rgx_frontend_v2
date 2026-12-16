@@ -1,5 +1,18 @@
-import { quetzales, linkWhatsApp, mensajeProducto, tieneDescuento, etiquetaDescuento, tieneMayoreo } from '../lib/formato.js'
+import {
+  quetzales,
+  linkWhatsApp,
+  mensajeProducto,
+  tieneDescuento,
+  etiquetaDescuento,
+  tieneMayoreo,
+  promoHasta,
+  fechaCorta,
+} from '../lib/formato.js'
+import { registrar } from '../lib/estadisticas.js'
 import { IcoMas, IcoCheck, IcoWhatsApp } from './Iconos.jsx'
+
+// Si el producto pide color o un texto, el cliente debe elegirlos en el detalle
+export const necesitaOpciones = (p) => Boolean(p.personalizable || p.colores?.length)
 
 export function Precio({ p, grande = false }) {
   return (
@@ -19,18 +32,39 @@ export function PrecioCantidad({ p }) {
   )
 }
 
+export function PromoHasta({ p }) {
+  const fecha = promoHasta(p)
+  if (!fecha) return null
+  return <p className="promo-hasta">Oferta hasta el {fechaCorta(fecha)}</p>
+}
+
 export function Insignias({ p }) {
   return (
     <div className="insignias">
       {!p.disponible && <span className="insignia agotada">Agotado</span>}
       {p.disponible && tieneDescuento(p) && <span className="insignia oferta">{etiquetaDescuento(p)}</span>}
+      {p.disponible && p.personalizable && <span className="insignia personal">Personalizable</span>}
     </div>
   )
 }
 
-export default function Tarjeta({ p, enLista, alAgregar }) {
+export function Muestras({ material, colores, paleta, max = 6 }) {
+  if (!colores?.length) return null
+  const extra = colores.length - max
+  return (
+    <div className="muestras" aria-label={`Colores: ${colores.join(', ')}`}>
+      {colores.slice(0, max).map((c) => (
+        <span key={c} className="muestra" style={{ background: paleta.hex(material, c) }} title={c} />
+      ))}
+      {extra > 0 && <span className="muestras-mas">+{extra}</span>}
+    </div>
+  )
+}
+
+export default function Tarjeta({ p, paleta, enLista, alAgregar }) {
   const [foto1, foto2] = p.fotos ?? []
   const href = `#/producto/${p.id}`
+  const opciones = necesitaOpciones(p)
 
   return (
     <article className={p.disponible ? 'tarjeta' : 'tarjeta tarjeta-agotada'}>
@@ -52,27 +86,39 @@ export default function Tarjeta({ p, enLista, alAgregar }) {
         {(p.material || p.dimensiones) && (
           <p className="tarjeta-meta">{[p.material, p.dimensiones].filter(Boolean).join(' · ')}</p>
         )}
+        <Muestras material={p.material} colores={p.colores} paleta={paleta} />
         <Precio p={p} />
+        <PromoHasta p={p} />
         <PrecioCantidad p={p} />
 
         {p.disponible ? (
           <div className="tarjeta-acciones">
-            <a
-              className="btn btn-wa"
-              href={linkWhatsApp(mensajeProducto(p))}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <IcoWhatsApp /> Pedir
-            </a>
-            <button
-              className={enLista ? 'btn btn-icono en-lista' : 'btn btn-icono'}
-              onClick={() => alAgregar(p)}
-              aria-label={enLista ? `${p.nombre} ya está en tu lista; agregar otro` : `Agregar ${p.nombre} a la cotización`}
-              title={enLista ? 'En tu lista (toca para sumar uno)' : 'Agregar a cotización'}
-            >
-              {enLista ? <IcoCheck /> : <IcoMas />}
-            </button>
+            {opciones ? (
+              // Con color o texto, primero se elige en el detalle
+              <a className="btn btn-primario" href={href}>
+                {p.personalizable ? 'Personalizar' : 'Elegir color'}
+              </a>
+            ) : (
+              <>
+                <a
+                  className="btn btn-wa"
+                  href={linkWhatsApp(mensajeProducto(p))}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => registrar('whatsapp', p.id)}
+                >
+                  <IcoWhatsApp /> Pedir
+                </a>
+                <button
+                  className={enLista ? 'btn btn-icono en-lista' : 'btn btn-icono'}
+                  onClick={() => alAgregar(p)}
+                  aria-label={enLista ? `${p.nombre} ya está en tu lista; agregar otro` : `Agregar ${p.nombre} a la cotización`}
+                  title={enLista ? 'En tu lista (toca para sumar uno)' : 'Agregar a cotización'}
+                >
+                  {enLista ? <IcoCheck /> : <IcoMas />}
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <p className="nota-agotado">Pregúntanos si podemos imprimir otro.</p>

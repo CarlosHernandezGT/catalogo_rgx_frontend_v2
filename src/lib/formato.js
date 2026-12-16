@@ -17,6 +17,21 @@ export function precioUnitario(p, cantidad = 1) {
   return p.precio_final
 }
 
+// En la cotización, el precio por cantidad cuenta todas las piezas del mismo producto,
+// aunque tengan color o texto distinto (2 esferas con nombres distintos = 2 esferas)
+export function piezasPorProducto(items) {
+  const m = new Map()
+  items.forEach(({ producto, cantidad }) => m.set(producto.id, (m.get(producto.id) ?? 0) + cantidad))
+  return m
+}
+
+export const precioEnCotizacion = (p, piezas) => precioUnitario(p, piezas.get(p.id) ?? 1)
+
+export const totalCotizacion = (items) => {
+  const piezas = piezasPorProducto(items)
+  return items.reduce((s, { producto, cantidad }) => s + precioEnCotizacion(producto, piezas) * cantidad, 0)
+}
+
 // Quita tildes y pasa a minúsculas para comparar búsquedas
 export const normalizar = (s) =>
   String(s ?? '')
@@ -26,13 +41,23 @@ export const normalizar = (s) =>
 
 export const enlaceProducto = (p) => `${window.location.origin}${window.location.pathname}#/producto/${p.id}`
 
-export function mensajeProducto(p, cantidad = 1) {
+// Líneas de color y texto personalizado (solo si se eligieron)
+function lineasOpciones(p, { color, texto } = {}) {
+  return [
+    color ? `Color: ${color}` : null,
+    texto ? `${p.texto_etiqueta || 'Texto personalizado'}: "${texto}"` : null,
+  ]
+}
+
+export function mensajeProducto(p, cantidad = 1, opciones = {}) {
+  const unit = precioUnitario(p, cantidad)
   return [
     'Hola, me interesa este producto:',
     '',
     `Producto: *${p.nombre}*`,
+    ...lineasOpciones(p, opciones),
     cantidad > 1 ? `Cantidad: ${cantidad}` : null,
-    `Precio: ${quetzales(precioUnitario(p, cantidad))}${cantidad > 1 ? ` c/u (total ${quetzales(precioUnitario(p, cantidad) * cantidad)})` : ''}`,
+    `Precio: ${quetzales(unit)}${cantidad > 1 ? ` c/u (total ${quetzales(unit * cantidad)})` : ''}`,
     `Ver: ${enlaceProducto(p)}`,
   ]
     .filter((l) => l !== null)
@@ -40,13 +65,25 @@ export function mensajeProducto(p, cantidad = 1) {
 }
 
 export function mensajeCotizacion(items) {
-  const lineas = items.map(
-    ({ producto: p, cantidad }) =>
-      `• ${cantidad} x *${p.nombre}* (${quetzales(precioUnitario(p, cantidad))} c/u) = ${quetzales(precioUnitario(p, cantidad) * cantidad)}`
-  )
-  const total = items.reduce((s, { producto, cantidad }) => s + precioUnitario(producto, cantidad) * cantidad, 0)
+  const piezas = piezasPorProducto(items)
+  const lineas = items.flatMap(({ producto: p, cantidad, color, texto }) => {
+    const unit = precioEnCotizacion(p, piezas)
+    const extras = [color && `color ${color}`, texto && `"${texto}"`].filter(Boolean).join(', ')
+    return [`• ${cantidad} x *${p.nombre}*${extras ? ` (${extras})` : ''}: ${quetzales(unit)} c/u = ${quetzales(unit * cantidad)}`]
+  })
+  const total = totalCotizacion(items)
   return ['Hola, quiero cotizar estos productos:', '', ...lineas, '', `Total aproximado: *${quetzales(total)}*`].join('\n')
 }
+
+// ---------- Promociones con fecha de fin ----------
+export function promoHasta(p) {
+  if (!tieneDescuento(p) || !p.descuento_hasta) return null
+  const fecha = new Date(p.descuento_hasta)
+  return Number.isNaN(fecha.getTime()) || fecha < new Date() ? null : fecha
+}
+
+export const fechaCorta = (fecha) =>
+  fecha.toLocaleDateString('es-GT', { day: 'numeric', month: 'short', timeZone: 'America/Guatemala' }).replace('.', '')
 
 export const MENSAJE_PERSONALIZADO =
   'Hola, quiero cotizar una pieza personalizada en 3D. Te cuento mi idea:'

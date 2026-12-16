@@ -2,14 +2,16 @@ import { useMemo, useState } from 'react'
 import { api } from './api.js'
 import FormProducto from './FormProducto.jsx'
 import { etiquetaDescuento } from '../lib/formato.js'
+import { finDelDia, hoyInput, fechaLegible } from './fechas.js'
 
-export default function Productos({ productos, categorias, recargar, avisar, manejarError }) {
+export default function Productos({ productos, categorias, materiales, recargar, avisar, manejarError }) {
   const [editando, setEditando] = useState(null) // null | 'nuevo' | producto
   const [guardando, setGuardando] = useState(false)
   const [errorForm, setErrorForm] = useState('')
   const [dtoCat, setDtoCat] = useState('')
   const [dtoPct, setDtoPct] = useState('')
   const [dtoTipo, setDtoTipo] = useState('%')
+  const [dtoHasta, setDtoHasta] = useState('')
   const [copiaDe, setCopiaDe] = useState(null)
   const [busqueda, setBusqueda] = useState('')
   const [filtroCat, setFiltroCat] = useState('')
@@ -94,7 +96,8 @@ export default function Productos({ productos, categorias, recargar, avisar, man
     e.preventDefault()
     const alcance = dtoCat === '' ? 'TODOS los productos' : `la categoría "${categorias.find((c) => String(c.id) === dtoCat)?.nombre}"`
     const cantidad = dtoTipo === '%' ? `${dtoPct}%` : `Q${Number(dtoPct).toFixed(2)}`
-    const texto = Number(dtoPct) === 0 ? `¿Quitar todos los descuentos a ${alcance}?` : `¿Aplicar ${cantidad} de descuento a ${alcance}?`
+    const fin = dtoHasta ? ` hasta el ${dtoHasta.split('-').reverse().join('/')}` : ' sin fecha de fin'
+    const texto = Number(dtoPct) === 0 ? `¿Quitar todos los descuentos a ${alcance}?` : `¿Aplicar ${cantidad} de descuento a ${alcance}${fin}?`
     if (!window.confirm(texto)) return
     try {
       const r = await api('/descuentos', {
@@ -102,6 +105,7 @@ export default function Productos({ productos, categorias, recargar, avisar, man
         cuerpo: {
           ...(dtoTipo === '%' ? { porcentaje: Number(dtoPct) } : { monto: Number(dtoPct) }),
           categoria_id: dtoCat === '' ? null : Number(dtoCat),
+          hasta: finDelDia(dtoHasta),
         },
       })
       avisar(`Descuento aplicado a ${r.actualizados} producto(s)`)
@@ -141,10 +145,11 @@ export default function Productos({ productos, categorias, recargar, avisar, man
             onChange={(e) => setDtoPct(e.target.value)}
             required
           />
+          <input type="date" min={hoyInput()} value={dtoHasta} onChange={(e) => setDtoHasta(e.target.value)} title="Hasta (opcional)" aria-label="Válido hasta (opcional)" className="adm-fecha" />
           <button className="adm-btn">Aplicar</button>
         </form>
       </div>
-      <p className="adm-ayuda">Para quitar descuentos pon 0 en el descuento masivo.</p>
+      <p className="adm-ayuda">Para quitar descuentos pon 0 en el descuento masivo. La fecha es opcional: ese día a medianoche vuelve solo el precio normal.</p>
 
       <div className="adm-stats">
         {[
@@ -204,6 +209,12 @@ export default function Productos({ productos, categorias, recargar, avisar, man
                   ) : (
                     <b>Q{p.precio.toFixed(2)}</b>
                   )}
+                  {p.precio_final < p.precio && p.descuento_hasta && (
+                    <span className="adm-hasta">hasta {fechaLegible(p.descuento_hasta)}</span>
+                  )}
+                  {p.precio_final === p.precio && (p.descuento > 0 || p.descuento_monto > 0) && p.descuento_hasta && (
+                    <span className="adm-hasta vencido">promo vencida el {fechaLegible(p.descuento_hasta)}</span>
+                  )}
                   {p.precio_mayoreo != null && (
                     <span className="adm-mayoreo">{p.cantidad_mayoreo}+: Q{p.precio_mayoreo.toFixed(2)} c/u</span>
                   )}
@@ -231,6 +242,7 @@ export default function Productos({ productos, categorias, recargar, avisar, man
           key={editando === 'nuevo' ? `nuevo-${copiaDe?.id ?? ''}` : editando.id}
           producto={editando === 'nuevo' ? null : editando}
           copiaDe={editando === 'nuevo' ? copiaDe : null}
+          materiales={materiales}
           manejarError={manejarError}
           categorias={categorias}
           siguienteOrden={siguienteOrden}

@@ -24,3 +24,8 @@ createRoot(document.getElementById('root')).render(
     <Raiz />
   </StrictMode>
 )
+
+// App instalable (PWA): solo en producción, para no interferir mientras desarrollas
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}))
+}
