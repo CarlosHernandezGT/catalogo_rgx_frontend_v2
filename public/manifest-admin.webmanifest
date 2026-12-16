@@ -1,0 +1,17 @@
+{
+  "id": "/admin.html",
+  "name": "RGX 3D LAB · Admin",
+  "short_name": "RGX Admin",
+  "description": "Panel de administración de RGX 3D LAB.",
+  "lang": "es-GT",
+  "start_url": "/admin.html",
+  "scope": "/admin.html",
+  "display": "standalone",
+  "background_color": "#0c0c0f",
+  "theme_color": "#0c0c0f",
+  "icons": [
+    { "src": "/iconos/admin-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/iconos/admin-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/iconos/admin-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

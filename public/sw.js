@@ -4,8 +4,10 @@
 // - Fotos, fondos e íconos propios: se muestran desde el caché y se actualizan en segundo plano.
 // - La API, Supabase y las fuentes NO pasan por aquí (siempre van directo a la red).
 // Si cambias este archivo, sube VERSION para que los navegadores borren el caché viejo.
-const VERSION = 'rgx-v1'
+const VERSION = 'rgx-v2'
 const INICIALES = ['/', '/logo.webp', '/fondos/1.webp', '/manifest.webmanifest', '/iconos/icono-192.png']
+// Página guardada para cada dirección (el catálogo y el panel no se mezclan)
+const paginaDe = (url) => (/^\/admin(\.html)?$/.test(url.pathname) ? '/admin.html' : '/')
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(INICIALES)).then(() => self.skipWaiting()))
@@ -30,10 +32,10 @@ self.addEventListener('fetch', (e) => {
       fetch(req)
         .then((r) => {
           const copia = r.clone()
-          caches.open(VERSION).then((c) => c.put('/', copia))
+          if (r.ok) caches.open(VERSION).then((c) => c.put(paginaDe(url), copia))
           return r
         })
-        .catch(() => caches.match('/'))
+        .catch(() => caches.match(paginaDe(url)))
     )
     return
   }

@@ -7,9 +7,12 @@ import { useRuta } from './hooks/useRuta.js'
 // El panel se descarga solo cuando alguien entra a #/admin: el visitante no carga ese código
 const Admin = lazy(() => import('./admin/Admin.jsx'))
 
+// /admin.html es el panel como app aparte (para la pantalla de inicio); #/admin sigue funcionando
+const PAGINA_ADMIN = /\/admin(\.html)?$/.test(window.location.pathname)
+
 function Raiz() {
   const hash = useRuta()
-  if (hash.startsWith('#/admin')) {
+  if (PAGINA_ADMIN || hash.startsWith('#/admin')) {
     return (
       <Suspense fallback={<p className="mensaje-centro">Cargando panel…</p>}>
         <Admin />

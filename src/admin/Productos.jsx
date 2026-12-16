@@ -229,7 +229,7 @@ export default function Productos({ productos, categorias, materiales, recargar,
                 </button>
                 <button className="adm-btn" onClick={() => { setErrorForm(''); setCopiaDe(null); setEditando(p) }}>Editar</button>
                 <button className="adm-btn" onClick={() => abrirNuevo(p)} title="Crear un producto nuevo con estos mismos datos">Duplicar</button>
-                <a className="adm-btn" href={`#/producto/${p.id}`} target="_blank" rel="noreferrer">Ver</a>
+                <a className="adm-btn" href={`/#/producto/${p.id}`} target="_blank" rel="noreferrer">Ver</a>
                 <button className="adm-btn peligro" onClick={() => borrar(p)}>Eliminar</button>
               </div>
             </article>

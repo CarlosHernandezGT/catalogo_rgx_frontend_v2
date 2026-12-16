@@ -97,7 +97,7 @@ export default function Admin() {
           <h1>Administración</h1>
         </div>
         <nav>
-          <a href="#/" className="adm-btn">Ver catálogo</a>
+          <a href="/" className="adm-btn">Ver catálogo</a>
           <button className="adm-btn" onClick={salir}>Salir</button>
         </nav>
       </header>

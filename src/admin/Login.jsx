@@ -44,7 +44,7 @@ export default function Login({ alEntrar }) {
       <button className="adm-btn primario" disabled={enviando}>
         {enviando ? 'Entrando…' : 'Entrar'}
       </button>
-      <a href="#/" className="adm-link">← Volver al catálogo</a>
+      <a href="/" className="adm-link">← Volver al catálogo</a>
     </form>
   )
 }
