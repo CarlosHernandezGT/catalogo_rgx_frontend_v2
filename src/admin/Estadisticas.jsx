@@ -151,6 +151,13 @@ export default function Estadisticas({ manejarError }) {
             <TablaDetalle titulo="Categorías y filtros más usados" filas={datos.filtros} vacio="Nadie ha usado los filtros todavía." />
             <TablaDetalle titulo="Botones de WhatsApp (sin producto)" filas={datos.whatsappGeneral} vacio="Sin clics en este periodo." />
             <TablaDetalle titulo="Desde dónde abren el pedido personalizado" filas={datos.pedidoDesde} vacio="Nadie lo ha abierto todavía." />
+            <TablaDetalle
+              titulo="Búsquedas en MakerWorld"
+              ayuda="Lo que buscan en la vitrina (y los temas que tocan)."
+              filas={datos.externoBusquedas}
+              vacio="Nadie ha buscado en MakerWorld todavía."
+            />
+            <TablaDetalle titulo="Modelos recomendados que abren" filas={datos.externoClics} vacio="Sin clics en este periodo." />
           </div>
         </>
       )}

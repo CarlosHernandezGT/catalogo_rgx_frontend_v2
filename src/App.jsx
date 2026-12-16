@@ -13,6 +13,8 @@ import Detalle from './components/Detalle.jsx'
 import Cotizacion from './components/Cotizacion.jsx'
 import FormPedido from './components/FormPedido.jsx'
 import Trabajos from './components/Trabajos.jsx'
+import Vitrina from './components/Vitrina.jsx'
+import { buscarEnMakerWorld } from './lib/pedido.js'
 import { registrar, registrarVisita, marcarOrigenPedido } from './lib/estadisticas.js'
 import { crearPaleta } from './lib/paleta.js'
 import { IcoBuscar, IcoLista, IcoCerrar, IcoWhatsApp, IcoInstagram } from './components/Iconos.jsx'
@@ -344,6 +346,17 @@ export default function App({ hash }) {
             <div className="vacio-botones">
               <button className="btn btn-contorno" onClick={limpiar}>Ver todo el catálogo</button>
               <a className="btn btn-primario" href="#/pedido" onClick={() => marcarOrigenPedido('búsqueda sin resultados')}>Pedir a medida</a>
+              {config.vitrina && filtros.q.trim() && (
+                <a
+                  className="btn btn-contorno"
+                  href={buscarEnMakerWorld(filtros.q)}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => registrar('externo_busqueda', 0, filtros.q)}
+                >
+                  Buscar "{filtros.q.trim()}" en MakerWorld ↗
+                </a>
+              )}
             </div>
           </div>
         )}
@@ -356,6 +369,8 @@ export default function App({ hash }) {
           </div>
         )}
       </main>
+
+      {config.vitrina && <Vitrina vitrina={config.vitrina} />}
 
       <Trabajos trabajos={trabajos} />
 

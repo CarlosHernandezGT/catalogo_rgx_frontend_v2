@@ -23,13 +23,24 @@ function enlaceWa(contacto) {
   return `https://wa.me/${d.length === 8 ? `502${d}` : d}`
 }
 
-const VACIO = { cliente: '', contacto: '', descripcion: '', medidas: parsearMedidas(''), cantidad: '', total: '', estado: 'cotizado', notas: '', fotos: [] }
+const VACIO = { cliente: '', contacto: '', descripcion: '', medidas: parsearMedidas(''), cantidad: '', total: '', estado: 'cotizado', notas: '', fotos: [], enlace_modelo: '' }
+
+// Nombre corto del sitio del modelo (makerworld.com -> MakerWorld)
+function sitioDe(url) {
+  try {
+    const h = new URL(url).hostname.replace(/^www\./, '')
+    return { 'makerworld.com': 'MakerWorld', 'printables.com': 'Printables', 'thingiverse.com': 'Thingiverse', 'cults3d.com': 'Cults' }[h] ?? h
+  } catch {
+    return 'enlace'
+  }
+}
 
 export default function Pedidos({ avisar, manejarError, alCambiarNuevos, productos = [], motivos = [] }) {
   const [pedidos, setPedidos] = useState(null)
   const [filtro, setFiltro] = useState('activos')
   const [editando, setEditando] = useState(null) // null | 'nuevo' | pedido
   const [ventaDe, setVentaDe] = useState(null) // pedido del que se registra la venta
+  const [ventaDirecta, setVentaDirecta] = useState(false) // venta sin pedido (en persona, en el bazar, etc.)
 
   const cargar = useCallback(async () => {
     try {
@@ -59,9 +70,28 @@ export default function Pedidos({ avisar, manejarError, alCambiarNuevos, product
     .filter((p) => ['cotizado', 'imprimiendo', 'listo'].includes(p.estado))
     .reduce((s, p) => s + (p.total ?? 0), 0)
 
+  // Avisa qué pasó con la venta automática del pedido
+  const avisarVenta = useCallback(
+    (r) => {
+      if (r?.venta === 'creada') avisar(`Entregado · venta #${r.venta_id} registrada por Q${r.total.toFixed(2)} (efectivo; puedes editarla en Finanzas)`)
+      else if (r?.venta === 'quitada') avisar('Se quitó la venta automática de este pedido')
+      else if (r?.venta === 'sin_total') avisar('Entregado. No tiene total, así que registra la venta con "Registrar venta"', true)
+    },
+    [avisar]
+  )
+
   async function cambiarEstado(p, estado) {
+    // Entregado sin total y sin venta: abre el formulario de venta para poner el precio
+    if (estado === 'entregado' && !p.venta_id && p.total == null) {
+      setVentaDe({ ...p, entregarAlGuardar: true })
+      return
+    }
+    if (p.estado === 'entregado' && estado !== 'entregado' && p.venta_automatica &&
+        !window.confirm(`El pedido tiene la venta automática #${p.venta_id}. Si lo sacas de "Entregado" esa venta se quita. ¿Continuar?`)) {
+      return
+    }
     try {
-      await api(`/pedidos/${p.id}`, { metodo: 'PATCH', cuerpo: { estado } })
+      avisarVenta(await api(`/pedidos/${p.id}`, { metodo: 'PATCH', cuerpo: { estado } }))
       await cargar()
     } catch (err) {
       if (!manejarError(err)) avisar(err.message, true)
@@ -85,6 +115,7 @@ export default function Pedidos({ avisar, manejarError, alCambiarNuevos, product
     <section>
       <div className="adm-barra">
         <button className="adm-btn primario" onClick={() => setEditando('nuevo')}>+ Anotar pedido</button>
+        <button className="adm-btn" onClick={() => setVentaDirecta(true)}>+ Venta directa</button>
         <p className="adm-meta">
           Por cobrar (cotizados, imprimiendo y listos): <b>Q{porCobrar.toFixed(2)}</b>
         </p>
@@ -115,6 +146,12 @@ export default function Pedidos({ avisar, manejarError, alCambiarNuevos, product
                     {p.origen === 'web' && <span className="adm-badge web">Web</span>}
                   </h3>
                   {p.descripcion && <p className="adm-pedido-desc">{p.descripcion}</p>}
+                  {p.enlace_modelo && (
+                    <p className="adm-pedido-enlace">
+                      <a href={p.enlace_modelo} target="_blank" rel="noreferrer">Ver modelo en {sitioDe(p.enlace_modelo)} ↗</a>
+                      <span>Revisa la licencia antes de cotizar</span>
+                    </p>
+                  )}
                   <p className="adm-meta">
                     #{p.id} · {fechaLegible(p.creado_en)}
                     {p.cantidad ? ` · ${p.cantidad} pza` : ''}
@@ -133,7 +170,12 @@ export default function Pedidos({ avisar, manejarError, alCambiarNuevos, product
                     <a className="adm-btn" href={wa} target="_blank" rel="noreferrer">WhatsApp</a>
                   )}
                   {p.venta_id ? (
-                    <span className="adm-badge vendido" title="Ya registraste la venta de este pedido">Venta #{p.venta_id}</span>
+                    <span
+                      className="adm-badge vendido"
+                      title={p.venta_automatica ? 'Se registró sola al marcarlo como entregado' : 'Ya registraste la venta de este pedido'}
+                    >
+                      Venta #{p.venta_id}{p.venta_automatica ? ' · auto' : ''}
+                    </span>
                   ) : (
                     p.estado !== 'cancelado' && (
                       <button className="adm-btn" onClick={() => setVentaDe(p)}>Registrar venta</button>
@@ -165,6 +207,7 @@ export default function Pedidos({ avisar, manejarError, alCambiarNuevos, product
           productos={productos}
           motivos={motivos}
           alCerrar={() => setVentaDe(null)}
+          entregar={Boolean(ventaDe.entregarAlGuardar)}
           alGuardar={async (_venta, { marcarEntregado }) => {
             const pedido = ventaDe
             setVentaDe(null)
@@ -178,12 +221,26 @@ export default function Pedidos({ avisar, manejarError, alCambiarNuevos, product
         />
       )}
 
+      {ventaDirecta && (
+        <FormVenta
+          productos={productos}
+          motivos={motivos}
+          alCerrar={() => setVentaDirecta(false)}
+          alGuardar={() => {
+            setVentaDirecta(false)
+            avisar('Venta registrada. La ves en Finanzas')
+          }}
+          manejarError={manejarError}
+        />
+      )}
+
       {editando && (
         <FormPedidoAdmin
           pedido={editando === 'nuevo' ? null : editando}
           alCerrar={() => setEditando(null)}
-          alGuardar={async () => {
+          alGuardar={async (r) => {
             setEditando(null)
+            avisarVenta(r)
             await cargar()
           }}
           avisar={avisar}
@@ -206,6 +263,7 @@ function FormPedidoAdmin({ pedido, alCerrar, alGuardar, avisar, manejarError }) 
           contacto: pedido.contacto ?? '',
           descripcion: pedido.descripcion ?? '',
           notas: pedido.notas ?? '',
+          enlace_modelo: pedido.enlace_modelo ?? '',
         }
       : VACIO
   )
@@ -235,12 +293,14 @@ function FormPedidoAdmin({ pedido, alCerrar, alGuardar, avisar, manejarError }) 
       estado: f.estado,
       notas: f.notas,
       fotos: f.fotos,
+      enlace_modelo: f.enlace_modelo,
     }
     try {
-      if (pedido) await api(`/pedidos/${pedido.id}`, { metodo: 'PUT', cuerpo })
-      else await api('/pedidos', { metodo: 'POST', cuerpo })
+      const r = pedido
+        ? await api(`/pedidos/${pedido.id}`, { metodo: 'PUT', cuerpo })
+        : await api('/pedidos', { metodo: 'POST', cuerpo })
       avisar(pedido ? 'Pedido actualizado' : 'Pedido anotado')
-      await alGuardar()
+      await alGuardar(r)
     } catch (err) {
       if (!manejarError(err)) setError(err.message)
     } finally {
@@ -269,6 +329,17 @@ function FormPedidoAdmin({ pedido, alCerrar, alGuardar, avisar, manejarError }) 
           Descripción
           <textarea rows={4} value={f.descripcion} onChange={poner('descripcion')} maxLength={2000} />
         </label>
+
+        <label>
+          Enlace del modelo (opcional)
+          <input value={f.enlace_modelo} onChange={poner('enlace_modelo')} placeholder="https://makerworld.com/es/models/…" maxLength={300} />
+        </label>
+        {f.enlace_modelo && /^https:\/\//.test(f.enlace_modelo) && (
+          <p className="adm-pedido-enlace">
+            <a href={f.enlace_modelo} target="_blank" rel="noreferrer">Abrir modelo ↗</a>
+            <span>Revisa que su licencia permita vender impresiones antes de cotizar</span>
+          </p>
+        )}
 
         <div>
           <span className="adm-etiqueta">Medidas</span>

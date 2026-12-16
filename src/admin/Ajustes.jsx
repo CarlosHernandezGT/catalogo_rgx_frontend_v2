@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from './api.js'
+import GestorFotos from './GestorFotos.jsx'
 
 // Aviso del catálogo, materiales con sus colores y limpieza de fotos sin usar.
 export default function Ajustes({ ajustes, alGuardar, avisar, manejarError }) {
@@ -7,6 +8,7 @@ export default function Ajustes({ ajustes, alGuardar, avisar, manejarError }) {
     <section className="adm-ajustes">
       <Aviso inicial={ajustes.aviso} alGuardar={alGuardar} avisar={avisar} manejarError={manejarError} />
       <Materiales inicial={ajustes.materiales} alGuardar={alGuardar} avisar={avisar} manejarError={manejarError} />
+      <Vitrina inicial={ajustes.vitrina} alGuardar={alGuardar} avisar={avisar} manejarError={manejarError} />
       <Limpieza avisar={avisar} manejarError={manejarError} />
     </section>
   )
@@ -199,6 +201,106 @@ function ListaColores({ colores, cambiar, avisar, otros }) {
         </label>
       )}
     </>
+  )
+}
+
+// Sección "¿No encuentras lo que buscas?" del catálogo, con buscador de MakerWorld
+function Vitrina({ inicial, ...ctx }) {
+  const [v, setV] = useState({
+    activo: false,
+    titulo: '¿No encuentras lo que buscas?',
+    texto: '',
+    temas: [],
+    destacados: [],
+    ...(inicial ?? {}),
+  })
+  const [subiendo, setSubiendo] = useState(false)
+  const cambiarLista = (clave, i, cambios) => setV({ ...v, [clave]: v[clave].map((x, n) => (n === i ? { ...x, ...cambios } : x)) })
+  const quitar = (clave, i) => setV({ ...v, [clave]: v[clave].filter((_, n) => n !== i) })
+
+  return (
+    <fieldset className="adm-bloque">
+      <legend>Vitrina de modelos (MakerWorld)</legend>
+      <p className="adm-ayuda">
+        Una sección del catálogo con un buscador que abre MakerWorld, botones de temas y tus modelos recomendados. El cliente copia el enlace del modelo y lo pega en "Pedido personalizado".
+      </p>
+      <p className="adm-aviso-licencia">
+        Antes de vender la impresión de un modelo ajeno, revisa su licencia en MakerWorld: muchos solo permiten uso personal. En "Recomendados" pon solo modelos que tengas permiso de vender.
+      </p>
+      <label className="adm-check">
+        <input type="checkbox" checked={v.activo} onChange={(e) => setV({ ...v, activo: e.target.checked })} />
+        Mostrar la vitrina en el catálogo
+      </label>
+      <label>
+        Título
+        <input value={v.titulo} onChange={(e) => setV({ ...v, titulo: e.target.value })} maxLength={80} />
+      </label>
+      <label>
+        Texto
+        <textarea rows={2} value={v.texto} onChange={(e) => setV({ ...v, texto: e.target.value })} maxLength={300} />
+      </label>
+
+      <span className="adm-etiqueta">Botones de temas (búsquedas rápidas en MakerWorld)</span>
+      <p className="adm-ayuda">La búsqueda en inglés suele dar más resultados (ej. "keychain" para llaveros).</p>
+      <div className="adm-paleta">
+        {v.temas.map((t, i) => (
+          <div key={i} className="adm-color">
+            <input value={t.nombre} onChange={(e) => cambiarLista('temas', i, { nombre: e.target.value })} placeholder="Botón (ej. Llaveros)" maxLength={30} />
+            <input value={t.busqueda} onChange={(e) => cambiarLista('temas', i, { busqueda: e.target.value })} placeholder="Búsqueda (ej. keychain)" maxLength={60} />
+            <button className="adm-btn peligro" onClick={() => quitar('temas', i)} aria-label={`Quitar ${t.nombre}`}>✕</button>
+          </div>
+        ))}
+      </div>
+      {v.temas.length < 12 && (
+        <button className="adm-btn adm-inicio" onClick={() => setV({ ...v, temas: [...v.temas, { nombre: '', busqueda: '' }] })}>+ Agregar tema</button>
+      )}
+
+      <span className="adm-etiqueta">Recomendados para imprimir</span>
+      <p className="adm-ayuda">Pega el enlace de la página del modelo. Para la foto, usa una de tu propia impresión.</p>
+      <div className="adm-destacados">
+        {v.destacados.map((d, i) => (
+          <div key={i} className="adm-parte">
+            <div className="adm-fila">
+              <label>
+                Título
+                <input value={d.titulo} onChange={(e) => cambiarLista('destacados', i, { titulo: e.target.value })} maxLength={80} />
+              </label>
+              <label>
+                Enlace del modelo
+                <input value={d.enlace} onChange={(e) => cambiarLista('destacados', i, { enlace: e.target.value })} placeholder="https://makerworld.com/es/models/…" maxLength={300} />
+              </label>
+            </div>
+            <label>
+              Nota (opcional)
+              <input value={d.nota ?? ''} onChange={(e) => cambiarLista('destacados', i, { nota: e.target.value })} placeholder="Ej. Disponible en varios colores, ~15 cm" maxLength={120} />
+            </label>
+            <GestorFotos
+              fotos={d.foto ? [d.foto] : []}
+              cambiar={(fotos) => cambiarLista('destacados', i, { foto: fotos[0] ?? null })}
+              alSubiendo={setSubiendo}
+              manejarError={ctx.manejarError}
+              max={1}
+              titulo="Foto"
+            />
+            <button className="adm-btn peligro adm-inicio" onClick={() => quitar('destacados', i)}>Quitar modelo</button>
+          </div>
+        ))}
+      </div>
+      {v.destacados.length < 12 && (
+        <button
+          className="adm-btn adm-inicio"
+          onClick={() => setV({ ...v, destacados: [...v.destacados, { titulo: '', enlace: '', nota: '', foto: null }] })}
+        >
+          + Agregar modelo recomendado
+        </button>
+      )}
+
+      <div className="adm-acciones">
+        <button className="adm-btn primario" disabled={subiendo} onClick={() => guardarAjuste('vitrina', v, ctx).then((g) => g && setV(g))}>
+          {subiendo ? 'Subiendo foto…' : 'Guardar vitrina'}
+        </button>
+      </div>
+    </fieldset>
   )
 }
 

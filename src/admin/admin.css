@@ -401,3 +401,13 @@
   .adm-parte-cabeza input { flex-basis: 100%; min-width: 0; }
   .adm-select-auto { width: 100% !important; }
 }
+
+/* Vitrina y enlaces de modelos */
+.adm-aviso-licencia { font-size: 0.85rem; color: #ffd8a8; background: rgba(255, 106, 26, 0.1); border: 1px solid rgba(255, 106, 26, 0.35); border-radius: 10px; padding: 0.6rem 0.8rem; }
+.adm-inicio { align-self: flex-start; }
+.adm-destacados { display: flex; flex-direction: column; gap: 0.6rem; }
+.adm-pedido-enlace { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; font-size: 0.85rem; margin: 0.2rem 0; }
+.adm-pedido-enlace a { color: var(--acento-claro); font-weight: 600; }
+.adm-pedido-enlace span { color: #ffd8a8; font-size: 0.78rem; background: rgba(255, 106, 26, 0.12); padding: 0.1rem 0.45rem; border-radius: 999px; }
+.adm-bloque fieldset { border: 1px solid var(--linea-fuerte); border-radius: 12px; padding: 0.7rem 0.9rem; }
+.adm-bloque fieldset legend { font-weight: 600; font-size: 0.88rem; color: var(--suave); padding: 0 0.3rem; }

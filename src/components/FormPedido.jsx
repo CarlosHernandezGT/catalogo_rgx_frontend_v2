@@ -4,6 +4,7 @@ import { linkWhatsApp, MENSAJE_PERSONALIZADO } from '../lib/formato.js'
 import { componerMedidas, MEDIDAS_VACIAS } from '../lib/medidas.js'
 import CasillasMedidas from './CasillasMedidas.jsx'
 import { registrar, tomarOrigenPedido } from '../lib/estadisticas.js'
+import { verPrellenado, limpiarPrellenado } from '../lib/pedido.js'
 import { IcoCerrar, IcoWhatsApp, IcoCheck } from './Iconos.jsx'
 
 const MAX_FOTOS = 3
@@ -11,7 +12,10 @@ const MAX_MB = 8
 
 // Solicitud de pieza personalizada: llega a la pestaña "Pedidos" del panel.
 export default function FormPedido({ alCerrar }) {
-  const [f, setF] = useState({ nombre: '', contacto: '', descripcion: '', cantidad: '', sitio_web: '' })
+  const [f, setF] = useState(() => {
+    const p = verPrellenado()
+    return { nombre: '', contacto: '', descripcion: p?.descripcion ?? '', cantidad: '', enlace_modelo: p?.enlace ?? '', sitio_web: '' }
+  })
   const [medidas, setMedidas] = useState(MEDIDAS_VACIAS)
   const [fotos, setFotos] = useState([]) // File[]
   const [estado, setEstado] = useState('editando') // editando | enviando | enviado
@@ -21,6 +25,8 @@ export default function FormPedido({ alCerrar }) {
   // Vista previa de las fotos elegidas (se liberan al cambiar la lista o cerrar)
   const vistas = useMemo(() => fotos.map((a) => URL.createObjectURL(a)), [fotos])
   useEffect(() => () => vistas.forEach((u) => URL.revokeObjectURL(u)), [vistas])
+
+  useEffect(() => limpiarPrellenado(), [])
 
   useEffect(() => {
     const desde = tomarOrigenPedido()
@@ -57,7 +63,9 @@ export default function FormPedido({ alCerrar }) {
     e.preventDefault()
     setError('')
     if (f.contacto.replace(/\D/g, '').length < 8) return setError('Escribe un número de WhatsApp válido (8 dígitos).')
-    if (f.descripcion.trim().length < 10) return setError('Cuéntanos un poco más de lo que necesitas.')
+    const enlace = f.enlace_modelo.trim()
+    if (enlace && !/^https:\/\/\S+$/.test(enlace)) return setError('Pega el enlace completo del modelo (empieza con https://).')
+    if (f.descripcion.trim().length < (enlace ? 2 : 10)) return setError('Cuéntanos un poco más de lo que necesitas.')
 
     const datos = new FormData()
     Object.entries(f).forEach(([k, v]) => datos.append(k, v))
@@ -85,6 +93,7 @@ export default function FormPedido({ alCerrar }) {
   const textoWa = [
     MENSAJE_PERSONALIZADO,
     f.descripcion && `\n${f.descripcion}`,
+    f.enlace_modelo && `Modelo: ${f.enlace_modelo}`,
     componerMedidas(medidas) && `Medidas: ${componerMedidas(medidas)}`,
     f.cantidad && `Cantidad: ${f.cantidad}`,
   ]
@@ -146,6 +155,20 @@ export default function FormPedido({ alCerrar }) {
                 maxLength={2000}
                 placeholder="Ej. 20 llaveros con el logo de mi negocio, color negro con letras blancas"
               />
+            </label>
+
+            <label>
+              <span>Enlace del modelo (opcional)</span>
+              <input
+                className="campo"
+                type="url"
+                inputMode="url"
+                value={f.enlace_modelo}
+                onChange={poner('enlace_modelo')}
+                maxLength={300}
+                placeholder="https://makerworld.com/es/models/…"
+              />
+              <span className="opcion-ayuda">¿Lo viste en MakerWorld, Printables u otro sitio? Pega aquí la dirección de la página.</span>
             </label>
 
             <div>

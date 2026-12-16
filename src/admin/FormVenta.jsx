@@ -17,7 +17,7 @@ const PERSONALIZADA = 'personalizada'
 const renglonVacio = () => ({ producto: '', descripcion: '', cantidad: 1, lista: '', cobrado: '' })
 
 // Registrar o editar una venta. "inicial" sirve para abrir el formulario desde un pedido.
-export default function FormVenta({ venta, inicial, productos, motivos, alCerrar, alGuardar, manejarError }) {
+export default function FormVenta({ venta, inicial, productos, motivos, alCerrar, alGuardar, manejarError, entregar = false }) {
   const [f, setF] = useState(() => {
     const base = venta ?? inicial ?? {}
     return {
@@ -134,7 +134,11 @@ export default function FormVenta({ venta, inicial, productos, motivos, alCerrar
     <div className="adm-fondo" onMouseDown={(e) => e.target === e.currentTarget && alCerrar()}>
       <form className="adm-modal adm-modal-ancho" onSubmit={guardar}>
         <h2>{venta ? `Venta #${venta.id}` : 'Registrar venta'}</h2>
-        {f.pedido_id && <p className="adm-ayuda">Viene del pedido #{f.pedido_id}.</p>}
+        {f.pedido_id && (
+          <p className="adm-ayuda">
+            Viene del pedido #{f.pedido_id}.{entregar && ' El pedido no tiene total: ponle el precio para registrar la venta y marcarlo como entregado.'}
+          </p>
+        )}
 
         <div className="adm-fila tres">
           <label>

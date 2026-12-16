@@ -285,6 +285,7 @@ function Ventas({ desde, hasta, version, recargar, avisar, manejarError, product
                     {q(v.total)}
                     {v.tipo_precio === 'especial' && <span className="adm-badge especial">{v.motivo_precio || 'Precio especial'}</span>}
                     {v.pedido_id && <span className="adm-badge pedido">Pedido #{v.pedido_id}</span>}
+                    {v.automatica && <span className="adm-badge" title="Se registró al marcar el pedido como entregado">Automática</span>}
                   </h3>
                   <p className="adm-venta-items">
                     {v.items.map((it) => `${it.cantidad} × ${it.descripcion}`).join(' · ')}

@@ -651,3 +651,44 @@ textarea.campo { resize: vertical; min-height: 100px; }
   .banda-botones .btn { flex: 1; }
 }
 .opcion, .detalle-info fieldset { min-width: 0; }
+
+/* ---------- Vitrina de modelos (MakerWorld) ---------- */
+.vitrina {
+  padding: clamp(1.3rem, 4vw, 2.4rem);
+  border-radius: var(--r-l);
+  border: 1px solid var(--linea-fuerte);
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px) 0 0 / 28px 28px,
+    radial-gradient(ellipse at top left, rgba(255, 106, 26, 0.16), transparent 60%),
+    var(--superficie);
+  display: flex; flex-direction: column; gap: 1.1rem;
+}
+.vitrina-etiqueta { font-family: var(--fuente-titulo); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--acento); }
+.vitrina-cabeza h2 { font-size: clamp(1.5rem, 3.2vw, 2.1rem); margin-top: 0.3rem; }
+.vitrina-texto { color: var(--suave); margin-top: 0.4rem; max-width: 640px; }
+.vitrina-buscador { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.vitrina-buscador .buscador { flex: 1; min-width: 220px; max-width: none; margin: 0; height: 50px; order: 0; }
+.vitrina-buscador .btn { min-height: 50px; }
+.vitrina-temas { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.vitrina-temas .chip { text-decoration: none; display: inline-flex; align-items: center; }
+.vitrina-pasos { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.6rem; }
+.vitrina-pasos li { display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; color: var(--suave); background: rgba(12, 12, 15, 0.5); border: 1px solid var(--linea); border-radius: 12px; padding: 0.6rem 0.8rem; }
+.vitrina-pasos b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--acento); color: #fff; font-size: 0.8rem; }
+.vitrina-pasos a { color: var(--acento-claro); }
+.vitrina-subtitulo { font-size: 1.15rem; margin-top: 0.4rem; }
+.vitrina-modelos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.9rem; }
+.modelo { display: flex; flex-direction: column; background: var(--superficie-2); border: 1px solid var(--linea); border-radius: var(--r); overflow: hidden; }
+.modelo-foto { aspect-ratio: 4 / 3; background: var(--superficie-3); display: grid; place-items: center; }
+.modelo-foto img { width: 100%; height: 100%; object-fit: cover; }
+.modelo-foto span { font-family: var(--fuente-titulo); font-size: 2rem; font-weight: 700; color: var(--tenue); }
+.modelo-info { padding: 0.8rem; display: flex; flex-direction: column; gap: 0.4rem; flex: 1; }
+.modelo-info h4 { font-family: var(--fuente-titulo); font-size: 1.02rem; }
+.modelo-info p { font-size: 0.85rem; color: var(--suave); }
+.modelo-acciones { display: flex; gap: 0.4rem; margin-top: auto; padding-top: 0.3rem; }
+.modelo-acciones .btn { flex: 1; min-height: 40px; font-size: 0.85rem; padding: 0.4rem 0.5rem; }
+@media (max-width: 640px) {
+  .vitrina-buscador .btn { width: 100%; }
+  .vitrina-modelos { grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+  .modelo-acciones { flex-direction: column; }
+}
