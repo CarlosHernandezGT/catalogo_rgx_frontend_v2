@@ -1,20 +1,22 @@
-import { StrictMode, useEffect, useState } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
-import Admin from './admin/Admin.jsx'
+import { useRuta } from './hooks/useRuta.js'
 
-// Rutas con hash (#/admin) para que funcione en un Static Site sin configuración extra
+// El panel se descarga solo cuando alguien entra a #/admin: el visitante no carga ese código
+const Admin = lazy(() => import('./admin/Admin.jsx'))
+
 function Raiz() {
-  const [hash, setHash] = useState(window.location.hash)
-
-  useEffect(() => {
-    const cambiar = () => setHash(window.location.hash)
-    window.addEventListener('hashchange', cambiar)
-    return () => window.removeEventListener('hashchange', cambiar)
-  }, [])
-
-  return hash.startsWith('#/admin') ? <Admin /> : <App />
+  const hash = useRuta()
+  if (hash.startsWith('#/admin')) {
+    return (
+      <Suspense fallback={<p className="mensaje-centro">Cargando panel…</p>}>
+        <Admin />
+      </Suspense>
+    )
+  }
+  return <App hash={hash} />
 }
 
 createRoot(document.getElementById('root')).render(

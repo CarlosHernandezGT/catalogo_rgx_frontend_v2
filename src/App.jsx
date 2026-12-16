@@ -1,157 +1,421 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
-import Galeria from './Galeria.jsx'
-import { API_URL, WHATSAPP, INSTAGRAM, NEGOCIO } from './config.js'
+import { NEGOCIO, INSTAGRAM } from './config.js'
+import { HERO, PASOS, PREGUNTAS } from './contenido.js'
+import { cargarCatalogo, leerCache } from './lib/catalogo.js'
+import { normalizar, linkWhatsApp, perfilInstagram, MENSAJE_PERSONALIZADO } from './lib/formato.js'
+import { useCotizacion } from './hooks/useCotizacion.js'
+import { useFiltrosUrl } from './hooks/useFiltrosUrl.js'
+import { productoDeRuta, irA } from './hooks/useRuta.js'
+import Tarjeta, { TarjetaEsqueleto } from './components/Tarjeta.jsx'
+import Detalle from './components/Detalle.jsx'
+import Cotizacion from './components/Cotizacion.jsx'
+import { IcoBuscar, IcoLista, IcoCerrar, IcoWhatsApp, IcoInstagram } from './components/Iconos.jsx'
 
-function linkWhatsApp(p) {
-  const mensaje = [
-    'Hola, me interesa este producto:',
-    '', // Línea en blanco
-    `Producto: *${p.nombre}*`,
-    `Precio: Q${p.precio_final}`,
-    '',
-  ].join('\n')
+gsap.registerPlugin(useGSAP)
 
-  return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(mensaje)}`
+const ORDENES = {
+  destacados: { nombre: 'Destacados', fn: () => 0 },
+  'precio-asc': { nombre: 'Precio: menor a mayor', fn: (a, b) => a.precio_final - b.precio_final },
+  'precio-desc': { nombre: 'Precio: mayor a menor', fn: (a, b) => b.precio_final - a.precio_final },
+  ofertas: { nombre: 'Mayor descuento', fn: (a, b) => (b.precio - b.precio_final) / b.precio - (a.precio - a.precio_final) / a.precio || 0 },
+  nombre: { nombre: 'Nombre (A-Z)', fn: (a, b) => a.nombre.localeCompare(b.nombre, 'es') },
 }
 
-function pedirPorInstagram(p) {
-  const mensaje = [
-    'Hola, me interesa este producto:',
-    '',
-    `Producto: ${p.nombre}`,
-    `Precio: Q${p.precio_final}`,
-    '',
-  ].join('\n')
-
-  navigator.clipboard.writeText(mensaje).catch(() => {})
-  window.open(`https://ig.me/m/${INSTAGRAM}`, '_blank')
-}
-
-export default function App() {
+export default function App({ hash }) {
   const contenedor = useRef(null)
-  const [productos, setProductos] = useState([])
-  const [categorias, setCategorias] = useState([])
-  const [filtroActivo, setFiltroActivo] = useState('TODOS')
-  const [estado, setEstado] = useState('cargando') // cargando | listo | error
+  const cache = useRef(leerCache())
+  const [productos, setProductos] = useState(cache.current?.productos ?? [])
+  const [categorias, setCategorias] = useState(cache.current?.categorias ?? [])
+  const [estado, setEstado] = useState(cache.current ? 'listo' : 'cargando') // cargando | listo | error
+  const [lento, setLento] = useState(false)
+  const [intento, setIntento] = useState(0)
+  const [cajonAbierto, setCajonAbierto] = useState(false)
+  const [aviso, setAviso] = useState(null)
+  const temporizador = useRef(null)
 
+  const { filtros, poner, limpiar, activos } = useFiltrosUrl()
+  const cot = useCotizacion()
+
+  // ---------- Datos ----------
   useEffect(() => {
     const ctrl = new AbortController()
-    async function cargar() {
-      try {
-        const [rp, rc] = await Promise.all([
-          fetch(`${API_URL}/api/productos`, { signal: ctrl.signal }),
-          fetch(`${API_URL}/api/categorias`, { signal: ctrl.signal }),
-        ])
-        if (!rp.ok || !rc.ok) throw new Error('Respuesta no válida')
-        setProductos(await rp.json())
-        setCategorias((await rc.json()).map((c) => c.nombre))
+    const t = setTimeout(() => setLento(true), 3500)
+    cargarCatalogo(ctrl.signal)
+      .then(({ productos, categorias }) => {
+        setProductos(productos)
+        setCategorias(categorias)
         setEstado('listo')
-      } catch (err) {
-        if (err.name !== 'AbortError') setEstado('error')
-      }
+      })
+      .catch((err) => {
+        // Si ya mostramos datos guardados, no se reemplazan por un error
+        if (err.name !== 'AbortError') setEstado((e) => (e === 'listo' ? 'listo' : 'error'))
+      })
+      .finally(() => {
+        clearTimeout(t)
+        setLento(false)
+      })
+    return () => {
+      clearTimeout(t)
+      ctrl.abort()
     }
-    cargar()
-    return () => ctrl.abort()
+  }, [intento])
+
+  const avisar = useCallback((texto) => {
+    setAviso({ texto, id: Date.now() })
+    clearTimeout(temporizador.current)
+    temporizador.current = setTimeout(() => setAviso(null), 3000)
   }, [])
 
-  const visibles =
-    filtroActivo === 'TODOS'
-      ? productos
-      : productos.filter((p) => p.categorias?.includes(filtroActivo))
+  // ---------- Filtros ----------
+  const visibles = useMemo(() => {
+    const q = normalizar(filtros.q.trim())
+    const orden = ORDENES[filtros.orden] ?? ORDENES.destacados
+    return productos
+      .filter((p) => filtros.cat === 'TODOS' || p.categorias?.includes(filtros.cat))
+      .filter((p) => !filtros.ofertas || (p.precio_final < p.precio && p.disponible))
+      .filter(
+        (p) =>
+          !q ||
+          normalizar([p.nombre, p.descripcion, p.material, ...(p.categorias ?? [])].join(' ')).includes(q)
+      )
+      .map((p, i) => ({ p, i }))
+      .sort((a, b) => Number(b.p.disponible) - Number(a.p.disponible) || orden.fn(a.p, b.p) || a.i - b.i)
+      .map(({ p }) => p)
+  }, [productos, filtros])
 
-  // Animación del encabezado: solo una vez
-  useGSAP(() => {
-    gsap.from('.encabezado', { y: -30, autoAlpha: 0, duration: 0.8, ease: 'power3.out' })
-  }, { scope: contenedor })
+  const hayOfertas = productos.some((p) => p.precio_final < p.precio && p.disponible)
 
-  // Animación de tarjetas: al cargar y cada vez que cambia el filtro
-  useGSAP(() => {
-    if (estado !== 'listo') return
-    gsap.from('.tarjeta', {
-      y: 40,
-      autoAlpha: 0,
-      duration: 0.6,
-      stagger: 0.1,
-      ease: 'power3.out',
-    })
-  }, { scope: contenedor, dependencies: [estado, filtroActivo], revertOnUpdate: true })
+  // ---------- Detalle ----------
+  const idDetalle = productoDeRuta(hash)
+  const detalle = idDetalle ? productos.find((p) => p.id === idDetalle) : null
+  const relacionados = useMemo(() => {
+    if (!detalle) return []
+    const mismos = productos.filter(
+      (p) => p.id !== detalle.id && p.disponible && p.categorias?.some((c) => detalle.categorias?.includes(c))
+    )
+    return mismos.slice(0, 4)
+  }, [detalle, productos])
+
+  // Si el detalle se abrió desde el catálogo, cerrar = botón "atrás" del navegador.
+  // Si entraron por un enlace directo, cerrar lleva al inicio.
+  const abiertoDesdeDentro = useRef(false)
+  const hashAnterior = useRef(hash)
+  useEffect(() => {
+    if (idDetalle && hashAnterior.current !== hash && !productoDeRuta(hashAnterior.current)) {
+      abiertoDesdeDentro.current = true
+    }
+    if (!idDetalle) abiertoDesdeDentro.current = false
+    hashAnterior.current = hash
+  }, [hash, idDetalle])
+
+  const cerrarDetalle = useCallback(() => {
+    if (abiertoDesdeDentro.current) window.history.back()
+    else irA('#/')
+  }, [])
+
+  // ---------- Cotización ----------
+  const itemsCot = useMemo(
+    () =>
+      cot.items
+        .map(({ id, cantidad }) => ({ producto: productos.find((p) => p.id === id), cantidad }))
+        .filter((x) => x.producto && x.producto.disponible),
+    [cot.items, productos]
+  )
+  const idsEnLista = useMemo(() => new Set(itemsCot.map((x) => x.producto.id)), [itemsCot])
+  const piezas = itemsCot.reduce((s, x) => s + x.cantidad, 0)
+
+  const agregar = useCallback(
+    (p, cantidad = 1) => {
+      cot.agregar(p.id, cantidad)
+      avisar(`Agregado a tu cotización: ${p.nombre}`)
+    },
+    [cot, avisar]
+  )
+
+  const cerrarCajon = useCallback(() => setCajonAbierto(false), [])
+
+  // ---------- Animaciones (respetan "reducir movimiento" del sistema) ----------
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia()
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.from('.hero > *', { y: 24, autoAlpha: 0, duration: 0.7, stagger: 0.08, ease: 'power3.out' })
+      })
+      return () => mm.revert()
+    },
+    { scope: contenedor }
+  )
+
+  useGSAP(
+    () => {
+      if (estado !== 'listo') return
+      const mm = gsap.matchMedia()
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.from('.grid-catalogo .tarjeta', {
+          y: 30,
+          autoAlpha: 0,
+          duration: 0.5,
+          stagger: { each: 0.05, amount: 0.6 },
+          ease: 'power3.out',
+          clearProps: 'all',
+        })
+      })
+      return () => mm.revert()
+    },
+    { scope: contenedor, dependencies: [estado, filtros.cat, filtros.orden, filtros.ofertas], revertOnUpdate: true }
+  )
 
   return (
-    <div ref={contenedor}>
-      <header className="encabezado">
-        <h1>
-          <img src="/logo.webp" alt={NEGOCIO} className="logo" />
-        </h1>
-        <p>Catálogo de productos</p>
+    <div ref={contenedor} className="sitio">
+      <a href="#catalogo" className="saltar">Saltar al catálogo</a>
+
+      {/* ---------- Barra superior ---------- */}
+      <header className="barra">
+        <div className="barra-interior">
+          <a href="#/" className="barra-marca" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+            <img src="/logo.webp" alt={NEGOCIO} width="44" height="44" />
+            <span>{NEGOCIO}</span>
+          </a>
+
+          <label className="buscador">
+            <IcoBuscar />
+            <span className="sr">Buscar productos</span>
+            <input
+              type="search"
+              placeholder="Buscar productos…"
+              value={filtros.q}
+              onChange={(e) => poner({ q: e.target.value })}
+              onKeyDown={(e) => e.key === 'Enter' && document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' })}
+            />
+            {filtros.q && (
+              <button className="buscador-limpiar" onClick={() => poner({ q: '' })} aria-label="Borrar búsqueda">
+                <IcoCerrar width={16} />
+              </button>
+            )}
+          </label>
+
+          <button className="btn-cotizacion" onClick={() => setCajonAbierto(true)} aria-label={`Mi cotización, ${piezas} piezas`}>
+            <IcoLista />
+            <span className="btn-cotizacion-texto">Cotización</span>
+            {piezas > 0 && <span className="contador">{piezas}</span>}
+          </button>
+        </div>
       </header>
 
-      {estado === 'listo' && (
-        <nav className="filtros">
-          {['TODOS', ...categorias].map((c) => (
-            <button
-              key={c}
-              className={c === filtroActivo ? 'filtro activo' : 'filtro'}
-              onClick={() => setFiltroActivo(c)}
-            >
-              {c}
-            </button>
-          ))}
-        </nav>
-      )}
+      {/* ---------- Portada ---------- */}
+      <section className="hero">
+        <img className="hero-logo" src="/logo.webp" alt="" width="600" height="600" />
+        <p className="hero-etiqueta">{HERO.etiqueta}</p>
+        <h1>{HERO.titulo}</h1>
+        <p className="hero-sub">{HERO.subtitulo}</p>
+        <div className="hero-botones">
+          <a href="#catalogo" className="btn btn-primario btn-grande">Ver catálogo</a>
+          <a href={linkWhatsApp(MENSAJE_PERSONALIZADO)} target="_blank" rel="noreferrer" className="btn btn-contorno btn-grande">
+            Pedido personalizado
+          </a>
+        </div>
+      </section>
 
-      {estado === 'cargando' && (
-        <p className="mensaje">Cargando productos… la primera visita puede tardar unos segundos.</p>
-      )}
-      {estado === 'error' && (
-        <p className="mensaje">No pudimos cargar el catálogo. Intenta de nuevo en unos minutos.</p>
-      )}
-      {estado === 'listo' && visibles.length === 0 && (
-        <p className="mensaje">No hay productos en esta categoría todavía.</p>
-      )}
-
-      <main className="grid">
-        {visibles.map((p) => (
-          <article className="tarjeta" key={p.id}>
-            <div className="foto-wrap">
-              <Galeria fotos={p.fotos} nombre={p.nombre} />
-              {p.descuento > 0 && p.disponible && <span className="oferta">-{p.descuento}%</span>}
-            </div>
-            <div className="info">
-              <h2>{p.nombre}</h2>
-              {p.material && <p>Material: {p.material}</p>}
-              {p.dimensiones && <p>Medidas: {p.dimensiones}</p>}
-              {p.categorias?.length > 0 && <p>Categoría: {p.categorias.join(', ')}</p>}
-              <p className="descripcion">{p.descripcion}</p>
-              {p.descuento > 0 ? (
-                <p className="precio">
-                  <span className="precio-viejo">Q{Number(p.precio).toFixed(2)}</span>{' '}
-                  Q{Number(p.precio_final).toFixed(2)}
-                </p>
-              ) : (
-                <p className="precio">Q{Number(p.precio).toFixed(2)}</p>
+      {/* ---------- Catálogo ---------- */}
+      <main id="catalogo" className="catalogo">
+        <div className="catalogo-cabecera">
+          <h2 className="titulo-seccion">Catálogo</h2>
+          {estado === 'listo' && (
+            <p className="conteo">
+              {visibles.length} producto{visibles.length === 1 ? '' : 's'}
+              {activos && (
+                <button className="btn-texto" onClick={limpiar}>Quitar filtros</button>
               )}
+            </p>
+          )}
+        </div>
 
-              {p.disponible ? (
-                <div className="botones">
-                  <a className="btn wa" href={linkWhatsApp(p)} target="_blank" rel="noreferrer">
-                    Pedir por WhatsApp
-                  </a>
-                  <button className="btn ig" onClick={() => pedirPorInstagram(p)}>
-                    Pedir por Instagram
-                  </button>
-                  <p className="nota">Se copia el mensaje, pégalo en el chat.</p>
-                </div>
-              ) : (
-                <p className="agotado">Agotado</p>
+        {estado !== 'error' && (
+          <div className="controles">
+            <div className="chips" role="group" aria-label="Categorías">
+              {['TODOS', ...categorias].map((c) => (
+                <button
+                  key={c}
+                  className={c === filtros.cat ? 'chip activo' : 'chip'}
+                  aria-pressed={c === filtros.cat}
+                  onClick={() => poner({ cat: c })}
+                >
+                  {c === 'TODOS' ? 'Todos' : c}
+                </button>
+              ))}
+              {hayOfertas && (
+                <button
+                  className={filtros.ofertas ? 'chip chip-oferta activo' : 'chip chip-oferta'}
+                  aria-pressed={filtros.ofertas}
+                  onClick={() => poner({ ofertas: !filtros.ofertas })}
+                >
+                  % Ofertas
+                </button>
               )}
             </div>
-          </article>
-        ))}
+            <label className="ordenar">
+              <span>Ordenar</span>
+              <select value={filtros.orden} onChange={(e) => poner({ orden: e.target.value })}>
+                {Object.entries(ORDENES).map(([k, o]) => (
+                  <option key={k} value={k}>{o.nombre}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+
+        {estado === 'cargando' && (
+          <>
+            {lento && (
+              <p className="aviso-lento">
+                Despertando el servidor… la primera visita del día puede tardar hasta un minuto.
+              </p>
+            )}
+            <div className="grid">
+              {Array.from({ length: 8 }, (_, i) => <TarjetaEsqueleto key={i} />)}
+            </div>
+          </>
+        )}
+
+        {estado === 'error' && (
+          <div className="vacio">
+            <p className="vacio-titulo">No pudimos cargar el catálogo</p>
+            <p>Revisa tu conexión o intenta de nuevo en unos segundos.</p>
+            <div className="vacio-botones">
+              <button className="btn btn-primario" onClick={() => { setEstado('cargando'); setIntento((n) => n + 1) }}>
+                Reintentar
+              </button>
+              <a className="btn btn-contorno" href={perfilInstagram()} target="_blank" rel="noreferrer">
+                Ver nuestro Instagram
+              </a>
+            </div>
+          </div>
+        )}
+
+        {estado === 'listo' && visibles.length === 0 && (
+          <div className="vacio">
+            <p className="vacio-titulo">No encontramos productos{filtros.q ? ` para "${filtros.q}"` : ''}</p>
+            <p>¿Buscas algo específico? Lo podemos imprimir a pedido.</p>
+            <div className="vacio-botones">
+              <button className="btn btn-contorno" onClick={limpiar}>Ver todo el catálogo</button>
+              <a
+                className="btn btn-wa"
+                href={linkWhatsApp(`${MENSAJE_PERSONALIZADO}${filtros.q ? ` busco "${filtros.q}"` : ''}`)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <IcoWhatsApp /> Pedir a medida
+              </a>
+            </div>
+          </div>
+        )}
+
+        {estado === 'listo' && visibles.length > 0 && (
+          <div className="grid grid-catalogo">
+            {visibles.map((p) => (
+              <Tarjeta key={p.id} p={p} enLista={idsEnLista.has(p.id)} alAgregar={agregar} />
+            ))}
+          </div>
+        )}
       </main>
 
-      <footer className="pie">© {new Date().getFullYear()} {NEGOCIO}</footer>
+      {/* ---------- Cómo funciona ---------- */}
+      <section className="seccion" aria-labelledby="como-titulo">
+        <h2 id="como-titulo" className="titulo-seccion">Cómo pedir</h2>
+        <ol className="pasos">
+          {PASOS.map((paso, i) => (
+            <li key={paso.titulo} className="paso">
+              <span className="paso-num">{String(i + 1).padStart(2, '0')}</span>
+              <h3>{paso.titulo}</h3>
+              <p>{paso.texto}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* ---------- Personalizado ---------- */}
+      <section className="seccion">
+        <div className="banda">
+          <div>
+            <h2>¿Tienes una idea?</h2>
+            <p>Mándanos una foto, un boceto o las medidas, y te cotizamos una pieza hecha a tu medida.</p>
+          </div>
+          <a href={linkWhatsApp(MENSAJE_PERSONALIZADO)} target="_blank" rel="noreferrer" className="btn btn-primario btn-grande">
+            <IcoWhatsApp /> Cotizar mi idea
+          </a>
+        </div>
+      </section>
+
+      {/* ---------- Preguntas frecuentes ---------- */}
+      <section className="seccion seccion-estrecha" aria-labelledby="faq-titulo">
+        <h2 id="faq-titulo" className="titulo-seccion">Preguntas frecuentes</h2>
+        <div className="faq">
+          {PREGUNTAS.map((q) => (
+            <details key={q.p}>
+              <summary>{q.p}</summary>
+              <p>{q.r}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {/* ---------- Pie ---------- */}
+      <footer className="pie">
+        <div className="pie-interior">
+          <div className="pie-marca">
+            <img src="/logo.webp" alt="" width="56" height="56" />
+            <div>
+              <b>{NEGOCIO}</b>
+              <p>Impresión 3D en Guatemala</p>
+            </div>
+          </div>
+          <div className="pie-redes">
+            <a href={linkWhatsApp('Hola, tengo una consulta.')} target="_blank" rel="noreferrer"><IcoWhatsApp /> WhatsApp</a>
+            <a href={perfilInstagram()} target="_blank" rel="noreferrer"><IcoInstagram /> @{INSTAGRAM}</a>
+          </div>
+        </div>
+        <p className="pie-copy">© {new Date().getFullYear()} {NEGOCIO}</p>
+      </footer>
+
+      {/* ---------- Flotantes ---------- */}
+      <a className="fab-wa" href={linkWhatsApp('Hola, tengo una consulta.')} target="_blank" rel="noreferrer" aria-label="Escríbenos por WhatsApp">
+        <IcoWhatsApp width={28} height={28} />
+      </a>
+
+      {detalle && (
+        <Detalle
+          p={detalle}
+          relacionados={relacionados}
+          enLista={idsEnLista.has(detalle.id)}
+          alAgregar={agregar}
+          alCerrar={cerrarDetalle}
+          avisar={avisar}
+        />
+      )}
+      {idDetalle && !detalle && estado === 'listo' && (
+        <div className="modal-fondo" onMouseDown={() => irA('#/')}>
+          <div className="vacio modal-chico">
+            <p className="vacio-titulo">Este producto ya no está disponible</p>
+            <button className="btn btn-primario" onClick={() => irA('#/')}>Ver catálogo</button>
+          </div>
+        </div>
+      )}
+
+      <Cotizacion
+        abierta={cajonAbierto}
+        items={itemsCot}
+        cambiar={cot.cambiar}
+        quitar={cot.quitar}
+        vaciar={cot.vaciar}
+        alCerrar={cerrarCajon}
+        avisar={avisar}
+      />
+
+      <div className="toast" role="status" aria-live="polite">
+        {aviso && <span key={aviso.id}>{aviso.texto}</span>}
+      </div>
     </div>
   )
 }

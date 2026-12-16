@@ -24,6 +24,7 @@ export default function Login({ alEntrar }) {
 
   return (
     <form className="adm-login" onSubmit={enviar}>
+      <img src="/logo.webp" alt="" width="90" height="90" style={{ margin: '0 auto' }} />
       <h1>Panel de administración</h1>
       <label>
         Usuario

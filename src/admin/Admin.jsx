@@ -66,7 +66,10 @@ export default function Admin() {
   return (
     <div className="adm">
       <header className="adm-cabecera">
-        <h1>Administración</h1>
+        <div className="adm-marca">
+          <img src="/logo.webp" alt="" width="52" height="52" />
+          <h1>Administración</h1>
+        </div>
         <nav>
           <a href="#/" className="adm-btn">Ver catálogo</a>
           <button className="adm-btn" onClick={salir}>Salir</button>

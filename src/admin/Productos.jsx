@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { api } from './api.js'
 import FormProducto from './FormProducto.jsx'
+import { etiquetaDescuento } from '../lib/formato.js'
 
 export default function Productos({ productos, categorias, recargar, avisar, manejarError }) {
   const [editando, setEditando] = useState(null) // null | 'nuevo' | producto
@@ -8,6 +9,44 @@ export default function Productos({ productos, categorias, recargar, avisar, man
   const [errorForm, setErrorForm] = useState('')
   const [dtoCat, setDtoCat] = useState('')
   const [dtoPct, setDtoPct] = useState('')
+  const [dtoTipo, setDtoTipo] = useState('%')
+  const [copiaDe, setCopiaDe] = useState(null)
+  const [busqueda, setBusqueda] = useState('')
+  const [filtroCat, setFiltroCat] = useState('')
+  const [filtroEstado, setFiltroEstado] = useState('')
+
+  const stats = useMemo(
+    () => ({
+      total: productos.length,
+      disponibles: productos.filter((p) => p.disponible).length,
+      agotados: productos.filter((p) => !p.disponible).length,
+      ofertas: productos.filter((p) => p.precio_final < p.precio).length,
+      sinFoto: productos.filter((p) => !p.fotos?.length).length,
+    }),
+    [productos]
+  )
+
+  const sinTildes = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+  const lista = useMemo(() => {
+    const q = sinTildes(busqueda.trim())
+    return productos.filter(
+      (p) =>
+        (!q || sinTildes(`${p.nombre} ${p.material ?? ''} ${p.descripcion ?? ''}`).includes(q)) &&
+        (filtroCat === '' || (filtroCat === 'sin' ? !p.categoria_ids?.length : p.categoria_ids?.includes(Number(filtroCat)))) &&
+        (filtroEstado === '' ||
+          (filtroEstado === 'disponible' && p.disponible) ||
+          (filtroEstado === 'agotado' && !p.disponible) ||
+          (filtroEstado === 'oferta' && p.precio_final < p.precio) ||
+          (filtroEstado === 'sinfoto' && !p.fotos?.length))
+    )
+  }, [productos, busqueda, filtroCat, filtroEstado])
+
+  function abrirNuevo(base = null) {
+    setErrorForm('')
+    setCopiaDe(base)
+    setEditando('nuevo')
+  }
 
   const siguienteOrden = productos.length ? Math.max(...productos.map((p) => p.orden)) + 1 : 1
 
@@ -54,12 +93,16 @@ export default function Productos({ productos, categorias, recargar, avisar, man
   async function aplicarDescuento(e) {
     e.preventDefault()
     const alcance = dtoCat === '' ? 'TODOS los productos' : `la categoría "${categorias.find((c) => String(c.id) === dtoCat)?.nombre}"`
-    const texto = Number(dtoPct) === 0 ? `¿Quitar el descuento a ${alcance}?` : `¿Aplicar ${dtoPct}% de descuento a ${alcance}?`
+    const cantidad = dtoTipo === '%' ? `${dtoPct}%` : `Q${Number(dtoPct).toFixed(2)}`
+    const texto = Number(dtoPct) === 0 ? `¿Quitar todos los descuentos a ${alcance}?` : `¿Aplicar ${cantidad} de descuento a ${alcance}?`
     if (!window.confirm(texto)) return
     try {
       const r = await api('/descuentos', {
         metodo: 'POST',
-        cuerpo: { porcentaje: Number(dtoPct), categoria_id: dtoCat === '' ? null : Number(dtoCat) },
+        cuerpo: {
+          ...(dtoTipo === '%' ? { porcentaje: Number(dtoPct) } : { monto: Number(dtoPct) }),
+          categoria_id: dtoCat === '' ? null : Number(dtoCat),
+        },
       })
       avisar(`Descuento aplicado a ${r.actualizados} producto(s)`)
       setDtoPct('')
@@ -72,7 +115,7 @@ export default function Productos({ productos, categorias, recargar, avisar, man
   return (
     <section>
       <div className="adm-barra">
-        <button className="adm-btn primario" onClick={() => { setErrorForm(''); setEditando('nuevo') }}>
+        <button className="adm-btn primario" onClick={() => abrirNuevo()}>
           + Nuevo producto
         </button>
 
@@ -84,11 +127,16 @@ export default function Productos({ productos, categorias, recargar, avisar, man
               <option key={c.id} value={c.id}>{c.nombre}</option>
             ))}
           </select>
+          <select value={dtoTipo} onChange={(e) => setDtoTipo(e.target.value)} aria-label="Tipo de descuento">
+            <option value="%">%</option>
+            <option value="Q">Q</option>
+          </select>
           <input
             type="number"
             min="0"
-            max="100"
-            placeholder="%"
+            max={dtoTipo === '%' ? 100 : undefined}
+            step={dtoTipo === '%' ? 1 : 0.01}
+            placeholder={dtoTipo}
             value={dtoPct}
             onChange={(e) => setDtoPct(e.target.value)}
             required
@@ -98,23 +146,66 @@ export default function Productos({ productos, categorias, recargar, avisar, man
       </div>
       <p className="adm-ayuda">Para quitar descuentos pon 0 en el descuento masivo.</p>
 
+      <div className="adm-stats">
+        {[
+          ['Total', stats.total, ''],
+          ['Disponibles', stats.disponibles, 'disponible'],
+          ['Agotados', stats.agotados, 'agotado'],
+          ['En oferta', stats.ofertas, 'oferta'],
+          ['Sin foto', stats.sinFoto, 'sinfoto'],
+        ].map(([nombre, n, filtro]) => (
+          <button
+            key={nombre}
+            className={filtroEstado === filtro ? 'adm-stat activa' : 'adm-stat'}
+            onClick={() => setFiltroEstado(filtro)}
+          >
+            <b>{n}</b>
+            <span>{nombre}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="adm-filtros">
+        <input
+          type="search"
+          placeholder="Buscar por nombre, material o descripción…"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+        />
+        <select value={filtroCat} onChange={(e) => setFiltroCat(e.target.value)}>
+          <option value="">Todas las categorías</option>
+          <option value="sin">Sin categoría</option>
+          {categorias.map((c) => (
+            <option key={c.id} value={c.id}>{c.nombre}</option>
+          ))}
+        </select>
+      </div>
+
       {productos.length === 0 ? (
         <p className="adm-vacio">Todavía no hay productos.</p>
+      ) : lista.length === 0 ? (
+        <p className="adm-vacio">
+          Ningún producto coincide con el filtro.{' '}
+          <button className="adm-btn" onClick={() => { setBusqueda(''); setFiltroCat(''); setFiltroEstado('') }}>Quitar filtros</button>
+        </p>
       ) : (
         <div className="adm-lista">
-          {productos.map((p) => (
+          {lista.map((p) => (
             <article key={p.id} className={p.disponible ? 'adm-item' : 'adm-item agotado'}>
               {p.fotos[0] ? <img src={p.fotos[0]} alt="" /> : <div className="adm-sinfoto">Sin foto</div>}
               <div className="adm-datos">
                 <h3>{p.nombre}</h3>
                 <p className="adm-precio">
-                  {p.descuento > 0 ? (
+                  {p.precio_final < p.precio ? (
                     <>
                       <s>Q{p.precio.toFixed(2)}</s> <b>Q{p.precio_final.toFixed(2)}</b>
-                      <span className="adm-badge">-{p.descuento}%</span>
+                      <span className="adm-badge">{etiquetaDescuento(p)}</span>
                     </>
                   ) : (
                     <b>Q{p.precio.toFixed(2)}</b>
+                  )}
+                  {p.precio_mayoreo != null && (
+                    <span className="adm-mayoreo">{p.cantidad_mayoreo}+: Q{p.precio_mayoreo.toFixed(2)} c/u</span>
                   )}
                 </p>
                 <p className="adm-meta">
@@ -125,7 +216,9 @@ export default function Productos({ productos, categorias, recargar, avisar, man
                 <button className="adm-btn" onClick={() => alternarDisponible(p)}>
                   {p.disponible ? 'Marcar agotado' : 'Marcar disponible'}
                 </button>
-                <button className="adm-btn" onClick={() => { setErrorForm(''); setEditando(p) }}>Editar</button>
+                <button className="adm-btn" onClick={() => { setErrorForm(''); setCopiaDe(null); setEditando(p) }}>Editar</button>
+                <button className="adm-btn" onClick={() => abrirNuevo(p)} title="Crear un producto nuevo con estos mismos datos">Duplicar</button>
+                <a className="adm-btn" href={`#/producto/${p.id}`} target="_blank" rel="noreferrer">Ver</a>
                 <button className="adm-btn peligro" onClick={() => borrar(p)}>Eliminar</button>
               </div>
             </article>
@@ -135,8 +228,10 @@ export default function Productos({ productos, categorias, recargar, avisar, man
 
       {editando && (
         <FormProducto
-          key={editando === 'nuevo' ? 'nuevo' : editando.id}
+          key={editando === 'nuevo' ? `nuevo-${copiaDe?.id ?? ''}` : editando.id}
           producto={editando === 'nuevo' ? null : editando}
+          copiaDe={editando === 'nuevo' ? copiaDe : null}
+          manejarError={manejarError}
           categorias={categorias}
           siguienteOrden={siguienteOrden}
           alGuardar={guardar}
