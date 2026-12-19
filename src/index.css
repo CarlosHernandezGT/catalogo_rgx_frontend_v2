@@ -703,3 +703,53 @@ textarea.campo { resize: vertical; min-height: 100px; }
 .visor-miniaturas button { width: 56px; height: 56px; padding: 0; border-radius: 10px; overflow: hidden; border: 2px solid transparent; opacity: 0.6; background: none; cursor: pointer; }
 .visor-miniaturas button.activa { border-color: var(--acento); opacity: 1; }
 .visor-miniaturas img { width: 100%; height: 100%; object-fit: cover; max-height: none; border-radius: 0; }
+
+/* ---------- Pantalla "IMPRIMIENDO CATÁLOGO 3D..." (servidor despertando) ---------- */
+@keyframes imp-capas { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes imp-subir { from { top: 100%; } to { top: 0%; } }
+@keyframes imp-barrer { 0%, 100% { left: 0%; } 50% { left: 100%; } }
+@keyframes imp-entrar { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.imprimiendo {
+  position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1.2rem; padding: 2rem 1.2rem; text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 60%, rgba(255, 106, 26, 0.16), transparent 60%),
+    var(--fondo, #0b0b0d);
+  animation: imp-entrar 0.4s ease both;
+}
+.imprimiendo-pieza { position: relative; display: inline-block; max-width: 1100px; }
+.imprimiendo-texto {
+  display: block; font-family: var(--fuente-titulo, inherit); font-weight: 800; letter-spacing: 0.02em; line-height: 1.02;
+  font-size: clamp(2.6rem, 9vw, 6.5rem); text-transform: uppercase;
+}
+.imprimiendo-texto.contorno { color: transparent; -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.18); }
+.imprimiendo-texto.relleno {
+  position: absolute; inset: 0; color: #fff;
+  background: repeating-linear-gradient(to bottom, #fff 0 5px, #f1f1f1 5px 6px); -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 18px rgba(255, 106, 26, 0.35));
+  animation: imp-capas 6s steps(24, end) infinite;
+}
+/* La boquilla sube capa por capa (mismo ritmo que el relleno) y barre de lado a lado */
+.imprimiendo-boquilla {
+  position: absolute; left: 0; right: 0; height: 0; pointer-events: none;
+  animation: imp-subir 6s steps(24, end) infinite;
+}
+.imprimiendo-boquilla i {
+  position: absolute; top: -26px; width: 18px; height: 26px; margin-left: -9px;
+  background: linear-gradient(#9a9aa3, #55555c); clip-path: polygon(0 0, 100% 0, 100% 55%, 62% 100%, 38% 100%, 0 55%);
+  animation: imp-barrer 0.5s ease-in-out infinite;
+}
+.imprimiendo-boquilla i::after {
+  content: ''; position: absolute; left: 50%; bottom: -3px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%;
+  background: var(--acento, #ff6a1a); box-shadow: 0 0 12px 4px rgba(255, 106, 26, 0.7);
+}
+.imprimiendo-cama { width: min(80vw, 900px); height: 6px; border-radius: 3px; background: linear-gradient(90deg, transparent, #3a3a42, transparent); margin-top: -0.6rem; }
+.imprimiendo-sub { font-size: clamp(1rem, 2.6vw, 1.3rem); color: var(--suave, #b5b5bd); margin: 0; }
+.imprimiendo-nota { font-size: 0.85rem; color: var(--suave, #8a8a92); margin: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .imprimiendo-texto.relleno { animation: none; clip-path: inset(40% 0 0 0); }
+  .imprimiendo-boquilla { display: none; }
+}

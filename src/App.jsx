@@ -13,6 +13,7 @@ import Detalle from './components/Detalle.jsx'
 import Cotizacion from './components/Cotizacion.jsx'
 import FormPedido from './components/FormPedido.jsx'
 import Trabajos from './components/Trabajos.jsx'
+import PantallaImprimiendo from './components/PantallaImprimiendo.jsx'
 import Vitrina from './components/Vitrina.jsx'
 import { buscarEnMakerWorld } from './lib/pedido.js'
 import { registrar, registrarVisita, marcarOrigenPedido } from './lib/estadisticas.js'
@@ -39,6 +40,7 @@ export default function App({ hash }) {
   const [estado, setEstado] = useState(cache.current ? 'listo' : 'cargando') // cargando | listo | error
   const [lento, setLento] = useState(false)
   const [intento, setIntento] = useState(0)
+  const [intentoAuto, setIntentoAuto] = useState(0) // reintentos automáticos mientras el servidor despierta
   const [cajonAbierto, setCajonAbierto] = useState(false)
   const [aviso, setAviso] = useState(null)
   const temporizador = useRef(null)
@@ -49,7 +51,9 @@ export default function App({ hash }) {
   // ---------- Datos ----------
   useEffect(() => {
     const ctrl = new AbortController()
-    const t = setTimeout(() => setLento(true), 3500)
+    // Si en 1.2 s no hay respuesta, el servidor probablemente está dormido: se muestra la pantalla grande
+    const t = setTimeout(() => setLento(true), 1200)
+    let reintento
     cargarCatalogo(ctrl.signal)
       .then(({ productos, categorias, config, trabajos }) => {
         setProductos(productos)
@@ -57,19 +61,31 @@ export default function App({ hash }) {
         setConfig(config)
         setTrabajos(trabajos)
         setEstado('listo')
+        setIntentoAuto(0)
+        setLento(false)
+        clearTimeout(t)
       })
       .catch((err) => {
-        // Si ya mostramos datos guardados, no se reemplazan por un error
-        if (err.name !== 'AbortError') setEstado((e) => (e === 'listo' ? 'listo' : 'error'))
-      })
-      .finally(() => {
+        if (err.name === 'AbortError') return
+        // Mientras despierta, Render a veces responde con error: se reintenta solo hasta 3 veces
+        if (intentoAuto < 3) {
+          reintento = setTimeout(() => {
+            setIntentoAuto((n) => n + 1)
+            setIntento((n) => n + 1)
+          }, 3000)
+          return
+        }
         clearTimeout(t)
         setLento(false)
+        // Si ya mostramos datos guardados, no se reemplazan por un error
+        setEstado((e) => (e === 'listo' ? 'listo' : 'error'))
       })
     return () => {
       clearTimeout(t)
+      clearTimeout(reintento)
       ctrl.abort()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intento])
 
   useEffect(() => registrarVisita(), [])
@@ -313,11 +329,7 @@ export default function App({ hash }) {
 
         {estado === 'cargando' && (
           <>
-            {lento && (
-              <p className="aviso-lento">
-                Despertando el servidor… la primera visita del día puede tardar hasta un minuto.
-              </p>
-            )}
+            {lento && <PantallaImprimiendo intentoAuto={intentoAuto} />}
             <div className="grid">
               {Array.from({ length: 8 }, (_, i) => <TarjetaEsqueleto key={i} />)}
             </div>
@@ -329,7 +341,7 @@ export default function App({ hash }) {
             <p className="vacio-titulo">No pudimos cargar el catálogo</p>
             <p>Revisa tu conexión o intenta de nuevo en unos segundos.</p>
             <div className="vacio-botones">
-              <button className="btn btn-primario" onClick={() => { setEstado('cargando'); setIntento((n) => n + 1) }}>
+              <button className="btn btn-primario" onClick={() => { setEstado('cargando'); setIntentoAuto(0); setIntento((n) => n + 1) }}>
                 Reintentar
               </button>
               <a className="btn btn-contorno" href={perfilInstagram()} target="_blank" rel="noreferrer">

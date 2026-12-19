@@ -38,7 +38,7 @@ export default function Trabajos({ trabajos }) {
   return (
     <section className="seccion" aria-labelledby="trabajos-titulo">
       <h2 id="trabajos-titulo" className="titulo-seccion">Trabajos entregados</h2>
-      <p className="seccion-sub">Piezas reales que hemos impreso para nuestros clientes.</p>
+      <p className="seccion-sub">Piezas impresas para nuestros clientes.</p>
       <div className="trabajos">
         {lista.map((tr, i) => {
           const n = fotosDe(tr).length

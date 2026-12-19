@@ -63,9 +63,11 @@ export default function Finanzas({ productos, ajustes, alGuardarAjuste, avisar, 
 
   return (
     <section>
+      <Saldo version={version} recargar={recargar} avisar={avisar} manejarError={manejarError} />
+
       <div className="adm-finanzas-cabeza">
         <div className="adm-chips">
-          {[['resumen', 'Resumen'], ['ventas', 'Ventas'], ['gastos', 'Gastos']].map(([k, n]) => (
+          {[['resumen', 'Resumen'], ['ventas', 'Ventas'], ['gastos', 'Gastos'], ['movimientos', 'Ingresos y retiros']].map(([k, n]) => (
             <button key={k} className={vista === k ? 'adm-chip activa' : 'adm-chip'} onClick={() => setVista(k)}>{n}</button>
           ))}
         </div>
@@ -89,7 +91,326 @@ export default function Finanzas({ productos, ajustes, alGuardarAjuste, avisar, 
         <Ventas {...ctx} productos={productos} motivos={ajustes.motivos_precio ?? ['Familia', 'Amigo', 'Otro']} alGuardarAjuste={alGuardarAjuste} />
       )}
       {vista === 'gastos' && <Gastos {...ctx} categorias={ajustes.categorias_gasto ?? []} alGuardarAjuste={alGuardarAjuste} />}
+      {vista === 'movimientos' && <Movimientos {...ctx} />}
     </section>
+  )
+}
+
+// ---------- Saldo actual (tu dinero hoy; no depende del periodo) ----------
+const ICONO_MOV = { venta: '＋', ingreso: '＋', gasto: '−', retiro: '−' }
+const NOMBRE_MOV = { venta: 'Venta', ingreso: 'Ingreso', gasto: 'Gasto', retiro: 'Retiro' }
+
+function Saldo({ version, recargar, avisar, manejarError }) {
+  const [s, setS] = useState(null)
+  const [error, setError] = useState('')
+  const [form, setForm] = useState(null) // 'ingreso' | 'retiro' | 'inicial'
+  const [verDetalle, setVerDetalle] = useState(false)
+
+  useEffect(() => {
+    let vivo = true
+    api('/finanzas/saldo')
+      .then((d) => vivo && setS(d))
+      .catch((err) => vivo && !manejarError(err) && setError(err.message))
+    return () => {
+      vivo = false
+    }
+  }, [version, manejarError])
+
+  if (error) return <div className="adm-saldo"><p className="adm-error">No se pudo cargar el saldo: {error}</p></div>
+  if (!s) return <div className="adm-saldo cargando"><span>Saldo actual</span><b>…</b></div>
+
+  const cerrar = () => setForm(null)
+  const guardado = (msg) => {
+    setForm(null)
+    avisar(msg)
+    recargar()
+  }
+
+  return (
+    <div className={s.saldo < 0 ? 'adm-saldo negativo' : 'adm-saldo'}>
+      <div className="adm-saldo-cabeza">
+        <div>
+          <span className="adm-saldo-etiqueta">Saldo actual</span>
+          <b className="adm-saldo-monto">{q(s.saldo)}</b>
+          <span className="adm-saldo-hoy">
+            Hoy: <em className="entra">+{q(s.hoy.entro)}</em> <em className="sale">−{q(s.hoy.salio)}</em>
+          </span>
+        </div>
+        <div className="adm-saldo-botones">
+          <button className="adm-btn primario" onClick={() => setForm('ingreso')}>+ Ingreso</button>
+          <button className="adm-btn" onClick={() => setForm('retiro')}>− Retiro</button>
+          <button className="adm-btn" onClick={() => setForm('inicial')}>Saldo inicial</button>
+        </div>
+      </div>
+
+      <button className="adm-saldo-toggle" onClick={() => setVerDetalle(!verDetalle)} aria-expanded={verDetalle}>
+        {verDetalle ? '▾' : '▸'} Cómo se calcula y últimos movimientos
+      </button>
+
+      {verDetalle && (
+        <div className="adm-dos-columnas adm-saldo-detalle">
+          <table className="adm-tabla">
+            <tbody>
+              <tr>
+                <td>Saldo inicial{s.inicial.fecha ? ` (${s.inicial.fecha})` : ''}</td>
+                <td>{q(s.inicial.monto)}</td>
+              </tr>
+              <tr><td>+ Ventas</td><td className="entra">{q(s.ventas)}</td></tr>
+              <tr><td>− Gastos</td><td className="sale">{q(s.gastos)}</td></tr>
+              <tr><td>+ Otros ingresos</td><td className="entra">{q(s.ingresos)}</td></tr>
+              <tr><td>− Retiros</td><td className="sale">{q(s.retiros)}</td></tr>
+              <tr className="total"><td>= Saldo actual</td><td>{q(s.saldo)}</td></tr>
+            </tbody>
+          </table>
+          <div>
+            {s.ultimos.length === 0 ? (
+              <p className="adm-vacio">Todavía no hay movimientos.</p>
+            ) : (
+              <ul className="adm-ultimos">
+                {s.ultimos.map((m) => (
+                  <li key={`${m.tipo}${m.id}`} className={m.monto < 0 ? 'sale' : 'entra'}>
+                    <span className="adm-ultimos-icono" aria-hidden>{ICONO_MOV[m.tipo]}</span>
+                    <span className="adm-ultimos-texto">
+                      {m.descripcion}
+                      <small>{NOMBRE_MOV[m.tipo]} · {m.fecha}</small>
+                    </span>
+                    <b>{m.monto < 0 ? '−' : '+'}{q(Math.abs(m.monto))}</b>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+      {!s.inicial.fecha && s.inicial.monto === 0 && (
+        <p className="adm-ayuda">
+          Tip: pon tu <b>saldo inicial</b> (el dinero que tienes hoy) para que este número sea exacto. Mientras tanto se calcula con todo lo registrado desde el inicio.
+        </p>
+      )}
+
+      {(form === 'ingreso' || form === 'retiro') && (
+        <FormMovimiento tipo={form} alCerrar={cerrar} alGuardar={() => guardado(form === 'ingreso' ? 'Ingreso registrado' : 'Retiro registrado')} manejarError={manejarError} />
+      )}
+      {form === 'inicial' && <FormSaldoInicial inicial={s.inicial} alCerrar={cerrar} alGuardar={() => guardado('Saldo inicial guardado')} manejarError={manejarError} />}
+    </div>
+  )
+}
+
+function useEscape(alCerrar) {
+  useEffect(() => {
+    const tecla = (e) => e.key === 'Escape' && alCerrar()
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [alCerrar])
+}
+
+function FormMovimiento({ tipo, movimiento, alCerrar, alGuardar, manejarError }) {
+  const [f, setF] = useState(movimiento ?? { tipo, fecha: hoyInput(), descripcion: '', monto: '', notas: '' })
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  const poner = (k) => (e) => setF((prev) => ({ ...prev, [k]: e.target.value }))
+  useEscape(alCerrar)
+  const esRetiro = f.tipo === 'retiro'
+
+  async function guardar(e) {
+    e.preventDefault()
+    setGuardando(true)
+    setError('')
+    try {
+      if (movimiento) await api(`/movimientos/${movimiento.id}`, { metodo: 'PUT', cuerpo: f })
+      else await api('/movimientos', { metodo: 'POST', cuerpo: f })
+      alGuardar()
+    } catch (err) {
+      if (!manejarError(err)) setError(err.message)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <div className="adm-fondo" onMouseDown={(e) => e.target === e.currentTarget && alCerrar()}>
+      <form className="adm-modal" onSubmit={guardar}>
+        <h2>{movimiento ? 'Editar movimiento' : esRetiro ? 'Registrar retiro' : 'Registrar ingreso'}</h2>
+        <p className="adm-ayuda">
+          {esRetiro
+            ? 'Dinero que sacas para ti o para algo que no es del negocio. Las compras del negocio van en Gastos.'
+            : 'Dinero que entra por otro lado que no es una venta del catálogo (un trabajo de soporte, un aporte tuyo, un regalo…).'}
+        </p>
+        {movimiento && (
+          <label>
+            Tipo
+            <select value={f.tipo} onChange={poner('tipo')}>
+              <option value="ingreso">Ingreso</option>
+              <option value="retiro">Retiro</option>
+            </select>
+          </label>
+        )}
+        <label>
+          Descripción
+          <input value={f.descripcion} onChange={poner('descripcion')} required maxLength={200} autoFocus
+            placeholder={esRetiro ? 'Ej. Retiro para gastos personales' : 'Ej. Pago por reparación de PCs'} />
+        </label>
+        <div className="adm-fila">
+          <label>
+            Monto (Q)
+            <input type="number" min="0.01" step="0.01" value={f.monto} onChange={poner('monto')} required />
+          </label>
+          <label>
+            Fecha
+            <input type="date" value={f.fecha} max={hoyInput()} onChange={poner('fecha')} required />
+          </label>
+        </div>
+        <label>
+          Notas (opcional)
+          <textarea rows={2} value={f.notas ?? ''} onChange={poner('notas')} maxLength={500} />
+        </label>
+        {error && <p className="adm-error">{error}</p>}
+        <div className="adm-acciones">
+          <button type="button" className="adm-btn" onClick={alCerrar}>Cancelar</button>
+          <button className="adm-btn primario" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+function FormSaldoInicial({ inicial, alCerrar, alGuardar, manejarError }) {
+  const [f, setF] = useState({ monto: inicial.monto || '', fecha: inicial.fecha ?? hoyInput() })
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  useEscape(alCerrar)
+
+  async function guardar(e) {
+    e.preventDefault()
+    setGuardando(true)
+    setError('')
+    try {
+      await api('/finanzas/saldo-inicial', { metodo: 'PUT', cuerpo: { monto: Number(f.monto || 0), fecha: f.fecha || null } })
+      alGuardar()
+    } catch (err) {
+      if (!manejarError(err)) setError(err.message)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <div className="adm-fondo" onMouseDown={(e) => e.target === e.currentTarget && alCerrar()}>
+      <form className="adm-modal" onSubmit={guardar}>
+        <h2>Saldo inicial</h2>
+        <p className="adm-ayuda">
+          Cuenta tu dinero (efectivo + banco) y ponlo aquí con la fecha. Desde ese día el saldo suma ventas e ingresos y resta gastos y retiros.
+          Ponlo al <b>inicio del día</b>: lo que vendas o gastes ese mismo día ya se cuenta aparte.
+        </p>
+        <div className="adm-fila">
+          <label>
+            Monto (Q)
+            <input type="number" step="0.01" value={f.monto} onChange={(e) => setF({ ...f, monto: e.target.value })} required autoFocus />
+          </label>
+          <label>
+            Desde el día
+            <input type="date" value={f.fecha} max={hoyInput()} onChange={(e) => setF({ ...f, fecha: e.target.value })} required />
+          </label>
+        </div>
+        {error && <p className="adm-error">{error}</p>}
+        <div className="adm-acciones">
+          <button type="button" className="adm-btn" onClick={alCerrar}>Cancelar</button>
+          <button className="adm-btn primario" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+// ---------- Ingresos y retiros ----------
+function Movimientos({ desde, hasta, version, recargar, avisar, manejarError }) {
+  const [datos, setDatos] = useState(null)
+  const [editando, setEditando] = useState(null) // 'ingreso' | 'retiro' | movimiento
+
+  useEffect(() => {
+    let vivo = true
+    setDatos(null)
+    api(`/movimientos?desde=${desde}&hasta=${hasta}`)
+      .then((d) => vivo && setDatos(d.movimientos))
+      .catch((err) => vivo && !manejarError(err) && avisar(err.message, true))
+    return () => {
+      vivo = false
+    }
+  }, [desde, hasta, version, avisar, manejarError])
+
+  async function borrar(m) {
+    if (!window.confirm(`¿Eliminar "${m.descripcion}" (${q(m.monto)})?`)) return
+    try {
+      await api(`/movimientos/${m.id}`, { metodo: 'DELETE' })
+      avisar('Movimiento eliminado')
+      recargar()
+    } catch (err) {
+      if (!manejarError(err)) avisar(err.message, true)
+    }
+  }
+
+  const entra = (datos ?? []).filter((m) => m.tipo === 'ingreso').reduce((s, m) => s + m.monto, 0)
+  const sale = (datos ?? []).filter((m) => m.tipo === 'retiro').reduce((s, m) => s + m.monto, 0)
+
+  return (
+    <div>
+      <div className="adm-barra">
+        <div className="adm-botones">
+          <button className="adm-btn primario" onClick={() => setEditando('ingreso')}>+ Ingreso</button>
+          <button className="adm-btn" onClick={() => setEditando('retiro')}>− Retiro</button>
+        </div>
+      </div>
+      <p className="adm-ayuda">Dinero que entra o sale y no es una venta ni un gasto del negocio. Cuenta para tu saldo, no para la ganancia del negocio.</p>
+
+      {!datos ? (
+        <p className="adm-vacio">Cargando…</p>
+      ) : datos.length === 0 ? (
+        <p className="adm-vacio">No hay ingresos ni retiros en este periodo.</p>
+      ) : (
+        <>
+          <p className="adm-meta adm-total-lista">
+            Ingresos <b className="entra">{q(entra)}</b> · Retiros <b className="sale">{q(sale)}</b>
+          </p>
+          <div className="adm-tabla-envoltura">
+            <table className="adm-tabla adm-tabla-gastos">
+              <thead>
+                <tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Monto</th><th /></tr>
+              </thead>
+              <tbody>
+                {datos.map((m) => (
+                  <tr key={m.id}>
+                    <td>{m.fecha}</td>
+                    <td>{m.descripcion}{m.notas && <span className="adm-meta"> · {m.notas}</span>}</td>
+                    <td className="adm-celda-cat">{m.tipo === 'ingreso' ? 'Ingreso' : 'Retiro'}</td>
+                    <td><b className={m.tipo === 'ingreso' ? 'entra' : 'sale'}>{m.tipo === 'ingreso' ? '+' : '−'}{q(m.monto)}</b></td>
+                    <td>
+                      <span className="adm-botones fin">
+                        <button className="adm-btn" onClick={() => setEditando(m)}>Editar</button>
+                        <button className="adm-btn peligro" onClick={() => borrar(m)} aria-label="Eliminar">✕</button>
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {editando && (
+        <FormMovimiento
+          tipo={typeof editando === 'string' ? editando : editando.tipo}
+          movimiento={typeof editando === 'string' ? null : editando}
+          alCerrar={() => setEditando(null)}
+          alGuardar={() => {
+            setEditando(null)
+            avisar('Movimiento guardado')
+            recargar()
+          }}
+          manejarError={manejarError}
+        />
+      )}
+    </div>
   )
 }
 
